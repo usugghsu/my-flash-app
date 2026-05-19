@@ -1,0 +1,298 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="container-fluid mt-2 mb-5">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h3 class="fw-bold text-dark m-0"><i class="fas fa-chart-line text-primary me-2"></i>Daily Activity Monitor</h3>
+        <span class="badge bg-dark fs-6 px-3 py-2">📅 {{ filter_date }}</span>
+    </div>
+
+    <div class="card border-0 shadow-sm rounded-4 p-3 bg-white mb-4">
+        <form method="GET" class="row g-2 align-items-end">
+            <div class="col-md-3">
+                <label class="small fw-bold">📅 তারিখ বেছে নাও</label>
+                <input type="date" name="date" value="{{ filter_date }}" class="form-control fw-bold border-primary">
+            </div>
+            <div class="col-md-3">
+                <label class="small fw-bold">👤 কার কাজ দেখবে</label>
+                <select name="user" class="form-select fw-bold">
+                    <option value="all" {% if filter_user=='all' %}selected{% endif %}>সবার Activity</option>
+                    {% for u in users_list %}
+                    <option value="{{ u.username }}" {% if filter_user==u.username %}selected{% endif %}>{{ u.username }} ({{ u.role }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-2">
+                <button class="btn btn-primary fw-bold w-100"><i class="fas fa-search me-1"></i>দেখাও</button>
+            </div>
+            <div class="col-md-2">
+                <a href="/daily_activity" class="btn btn-outline-secondary fw-bold w-100">আজকের Activity</a>
+            </div>
+        </form>
+    </div>
+
+    <div class="row g-3 mb-4">
+        <div class="col-md-3">
+            <div class="p-3 border rounded-3 bg-white shadow-sm border-start border-4 border-primary">
+                <div class="small fw-bold text-muted mb-1">মোট অর্ডার</div>
+                <h3 class="fw-bold text-primary m-0">{{ sales|length }}</h3>
+                {% if cancelled_orders > 0 %}<small class="text-danger">{{ cancelled_orders }} টি Cancelled</small>{% endif %}
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="p-3 border rounded-3 bg-white shadow-sm border-start border-4 border-success">
+                <div class="small fw-bold text-muted mb-1">আসল Revenue ৳</div>
+                <h3 class="fw-bold text-success m-0">৳{{ total_sale_revenue|int }}</h3>
+                <small class="text-muted">Courier চার্জ বাদে</small>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="p-3 border rounded-3 bg-white shadow-sm border-start border-4 border-warning">
+                <div class="small fw-bold text-muted mb-1">Dispatched</div>
+                <h3 class="fw-bold text-warning m-0">{{ deliveries|length }} টি</h3>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="p-3 border rounded-3 bg-white shadow-sm border-start border-4 border-danger">
+                <div class="small fw-bold text-muted mb-1">মোট খরচ ৳</div>
+                <h3 class="fw-bold text-danger m-0">৳{{ total_expense_amt|int }}</h3>
+            </div>
+        </div>
+    </div>
+
+    {% if user_summary %}
+    <div class="card border-0 shadow-sm rounded-4 p-4 bg-white mb-4">
+        <h5 class="fw-bold mb-3"><i class="fas fa-users text-info me-2"></i>Staff Performance — {{ filter_date }}</h5>
+        <div class="row g-3">
+            {% for u in user_summary %}
+            <div class="col-md-4">
+                <div class="border rounded-3 p-3 bg-light">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <span class="fw-bold fs-6"><i class="fas fa-user-circle text-primary me-1"></i>{{ u.username }}</span>
+                        <span class="badge bg-dark">{{ u.total_actions }} টি কাজ</span>
+                    </div>
+                    <div class="row text-center g-1">
+                        <div class="col-4 mb-1"><div class="bg-white rounded p-1 border" title="Invoice Created"><div class="small text-muted" style="font-size:11px;">Invoice</div><strong class="text-primary">{{ u.orders_created }}</strong></div></div>
+                        <div class="col-4 mb-1"><div class="bg-white rounded p-1 border" title="Order Shipped"><div class="small text-muted" style="font-size:11px;">Ship</div><strong class="text-warning">{{ u.shipped }}</strong></div></div>
+                        <div class="col-4 mb-1"><div class="bg-white rounded p-1 border" title="Payment Collected"><div class="small text-muted" style="font-size:11px;">Collect</div><strong class="text-success">{{ u.collections }}</strong></div></div>
+                        
+                        <div class="col-4"><div class="bg-white rounded p-1 border" title="Return & Exchange"><div class="small text-muted" style="font-size:11px;">Ret/Exc</div><strong class="text-danger">{{ u.returns_exchanges }}</strong></div></div>
+                        <div class="col-4"><div class="bg-white rounded p-1 border" title="Undo Action"><div class="small text-muted" style="font-size:11px;">Undo</div><strong class="text-secondary">{{ u.undos }}</strong></div></div>
+                        <div class="col-4"><div class="bg-white rounded p-1 border" title="Purchase/Invoice Edit"><div class="small text-muted" style="font-size:11px;">Edit/Fix</div><strong class="text-info">{{ u.edits }}</strong></div></div>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    <ul class="nav nav-tabs fw-bold mb-0 border-0" id="activityTabs">
+        <li class="nav-item"><button class="nav-link active border-0 text-primary" data-bs-toggle="tab" data-bs-target="#orders"><i class="fas fa-shopping-cart me-1"></i>Orders ({{ sales|length }})</button></li>
+        <li class="nav-item"><button class="nav-link border-0 text-warning" data-bs-toggle="tab" data-bs-target="#deliveries"><i class="fas fa-truck me-1"></i>Dispatch ({{ deliveries|length }})</button></li>
+        
+        <li class="nav-item"><button class="nav-link border-0 text-info" data-bs-toggle="tab" data-bs-target="#due_col"><i class="fas fa-hand-holding-usd me-1"></i>Due ({{ sales|selectattr('status','equalto','Processing')|list|length }})</button></li>
+        
+        <li class="nav-item"><button class="nav-link border-0 text-danger" data-bs-toggle="tab" data-bs-target="#exp_tab"><i class="fas fa-money-bill me-1"></i>খরচ ({{ expenses|length }})</button></li>
+        <li class="nav-item"><button class="nav-link border-0 text-success" data-bs-toggle="tab" data-bs-target="#txns"><i class="fas fa-exchange-alt me-1"></i>Transactions ({{ capital_txns|length }})</button></li>
+        
+        <li class="nav-item"><button class="nav-link border-0" style="color: #fd7e14;" data-bs-toggle="tab" data-bs-target="#ret_exc"><i class="fas fa-sync-alt me-1"></i>Ret/Exc</button></li>
+        
+        <li class="nav-item"><button class="nav-link border-0 text-danger" data-bs-toggle="tab" data-bs-target="#undo_edits"><i class="fas fa-tools me-1"></i>Fix & Undo</button></li>
+        <li class="nav-item"><button class="nav-link border-0 text-dark" data-bs-toggle="tab" data-bs-target="#logs"><i class="fas fa-shield-alt me-1"></i>Logs</button></li>
+    </ul>
+
+    <div class="tab-content bg-white p-4 rounded-bottom-4 shadow-sm border border-top-0">
+
+        <div class="tab-pane fade show active" id="orders">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle text-center">
+                    <thead class="table-light"><tr><th>Time</th><th>Invoice</th><th>Customer</th><th>Status</th><th>Net ৳</th><th>Revenue ৳</th></tr></thead>
+                    <tbody>
+                        {% for s in sales %}
+                        <tr>
+                            <td class="text-muted small">{{ s.date.split(' ')[1] if ' ' in s.date else s.date }}</td>
+                            <td><a href="/print/{{ s.invoice_no }}" target="_blank" class="badge bg-primary text-decoration-none">{{ s.invoice_no }}</a></td>
+                            <td class="fw-bold text-start">{{ s.customer_name }}</td>
+                            <td><span class="badge {{ 'bg-success' if s.status=='Paid' else 'bg-warning text-dark' if s.status=='Processing' else 'bg-danger' }}">{{ s.status }}</span></td>
+                            <td class="fw-bold text-primary">৳{{ s.net_payable|int }}</td>
+                            <td class="fw-bold text-success">৳{{ s.sale_revenue|int }}</td>
+                        </tr>
+                        {% else %}<tr><td colspan="6" class="text-muted py-3">এই তারিখে কোনো অর্ডার নেই।</td></tr>{% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="tab-pane fade" id="deliveries">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle text-center">
+                    <thead class="table-light"><tr><th>Time</th><th>Invoice</th><th>Customer</th><th>Courier</th><th>Tracking</th></tr></thead>
+                    <tbody>
+                        {% for d in deliveries %}
+                        <tr>
+                            <td class="text-muted small">{{ d.date.split(' ')[1] if ' ' in d.date else d.date }}</td>
+                            <td><span class="badge bg-warning text-dark">{{ d.invoice_no }}</span></td>
+                            <td class="fw-bold">{{ d.customer_name }}</td>
+                            <td class="fw-bold"><i class="fas fa-truck text-warning me-1"></i>{{ d.courier_name }}</td>
+                            <td class="fw-bold text-info">{{ d.tracking_id or 'N/A' }}</td>
+                        </tr>
+                        {% else %}<tr><td colspan="5" class="text-muted py-3">কোনো dispatch নেই।</td></tr>{% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="tab-pane fade" id="due_col">
+            {% set due_orders = sales|selectattr('status','equalto','Processing')|list %}
+            {% set total_due = namespace(val=0) %}
+            {% for s in due_orders %}{% set total_due.val = total_due.val + (s.net_payable - s.paid_amount) %}{% endfor %}
+            <div class="alert alert-info py-2 small fw-bold mb-3 d-flex justify-content-between flex-wrap">
+                <span>⚠️ Due বাকি আছে: {{ due_orders|length }} টি Order</span>
+                <span class="text-danger">মোট ৳{{ total_due.val|int }} বাকি</span>
+                <span class="text-success">✅ আজকে Paid হয়েছে: {{ sales|selectattr('status','equalto','Paid')|list|length }} টি</span>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle text-center">
+                    <thead class="table-light"><tr><th>Time</th><th>Invoice</th><th>Customer</th><th>Mobile</th><th>Net ৳</th><th>Paid ৳</th><th>Due ৳</th><th>Status</th></tr></thead>
+                    <tbody>
+                        {% for s in sales %}
+                        {% if s.status != 'Paid' %}
+                        <tr>
+                            <td class="text-muted small">{{ s.date.split(' ')[1] if ' ' in s.date else s.date }}</td>
+                            <td><a href="/print/{{ s.invoice_no }}" target="_blank" class="badge bg-primary text-decoration-none">{{ s.invoice_no }}</a></td>
+                            <td class="fw-bold text-start">{{ s.customer_name }}</td>
+                            <td class="text-muted">{{ s.mobile or '—' }}</td>
+                            <td class="fw-bold text-primary">৳{{ s.net_payable|int }}</td>
+                            <td class="fw-bold text-success">৳{{ s.paid_amount|int }}</td>
+                            <td class="fw-bold text-danger">৳{{ (s.net_payable - s.paid_amount)|int }}</td>
+                            <td><span class="badge bg-warning text-dark">{{ s.status }}</span></td>
+                        </tr>
+                        {% endif %}
+                        {% else %}<tr><td colspan="8" class="text-muted py-3">কোনো due নেই — সব Paid! 🎉</td></tr>{% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="tab-pane fade" id="exp_tab">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle text-center">
+                    <thead class="table-light"><tr><th>Time</th><th>Category</th><th>Description</th><th>Wallet</th><th class="text-end">Amount ৳</th></tr></thead>
+                    <tbody>
+                        {% for e in expenses %}
+                        <tr>
+                            <td class="text-muted small">{{ e.date.split(' ')[1] if ' ' in e.date else e.date }}</td>
+                            <td><span class="badge bg-danger">{{ e.category }}</span></td>
+                            <td class="text-start">{{ e.description }}</td>
+                            <td class="text-muted">{{ e.wallet_used }}</td>
+                            <td class="text-end fw-bold text-danger">৳{{ e.amount|int }}</td>
+                        </tr>
+                        {% else %}<tr><td colspan="5" class="text-muted py-3">কোনো খরচ নেই।</td></tr>{% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="tab-pane fade" id="txns">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle text-center">
+                    <thead class="table-light"><tr><th>Time</th><th>Type</th><th>Wallet</th><th>Note</th><th class="text-end">Amount ৳</th></tr></thead>
+                    <tbody>
+                        {% for t in capital_txns %}
+                        <tr>
+                            <td class="text-muted small">{{ t.date.split(' ')[1] if ' ' in t.date else t.date }}</td>
+                            <td>
+                                {% if t.type in ['Deposit', 'Transfer In'] %}
+                                <span class="badge bg-success">{{ t.type }}</span>
+                                {% else %}
+                                <span class="badge bg-danger">{{ t.type }}</span>
+                                {% endif %}
+                            </td>
+                            <td class="fw-bold">{{ t.wallet_name }}</td>
+                            <td class="text-muted small">{{ t.note }}</td>
+                            <td class="text-end fw-bold {{ 'text-success' if t.type in ['Deposit', 'Transfer In'] else 'text-danger' }}">৳{{ t.amount|int }}</td>
+                        </tr>
+                        {% else %}<tr><td colspan="5" class="text-muted py-3">কোনো transaction নেই।</td></tr>{% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="tab-pane fade" id="ret_exc">
+            {% set ret_logs = sec_logs|selectattr('event_type','in',['RETURN_ORDER','EXCHANGE_ORDER','SUPPLIER_RETURN'])|list %}
+            <div class="alert alert-secondary py-2 small fw-bold mb-3">
+                <i class="fas fa-sync-alt me-2"></i>আজকে Return/Exchange হয়েছে: {{ ret_logs|length }} টি
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle text-center">
+                    <thead class="table-light"><tr><th>Time</th><th>User</th><th>Type</th><th class="text-start">Details</th></tr></thead>
+                    <tbody>
+                        {% for log in sec_logs %}
+                        {% if log.event_type in ['RETURN_ORDER','EXCHANGE_ORDER','SUPPLIER_RETURN'] %}
+                        <tr>
+                            <td class="text-muted small">{{ log.date.split(' ')[1] if ' ' in log.date else log.date }}</td>
+                            <td class="fw-bold text-primary">{{ log.username }}</td>
+                            <td>
+                                {% if log.event_type == 'RETURN_ORDER' %}<span class="badge bg-danger">Return</span>
+                                {% elif log.event_type == 'EXCHANGE_ORDER' %}<span class="badge" style="background:#fd7e14;">Exchange</span>
+                                {% else %}<span class="badge bg-secondary">Supplier Ret.</span>{% endif %}
+                            </td>
+                            <td class="text-start text-muted fw-bold">{{ log.details }}</td>
+                        </tr>
+                        {% endif %}
+                        {% else %}<tr><td colspan="4" class="text-muted py-3">আজকে কোনো Return/Exchange নেই।</td></tr>{% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="tab-pane fade" id="undo_edits">
+            <div class="alert alert-warning py-2 small fw-bold mb-3"><i class="fas fa-exclamation-triangle me-2"></i>কে কবে রিটার্ন, এক্সচেঞ্জ, আনডু এবং এডিট করেছে তার লিস্ট।</div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle text-center">
+                    <thead class="table-light"><tr><th>Time</th><th>User</th><th>Action Type</th><th class="text-start">Details</th></tr></thead>
+                    <tbody>
+                        {% for log in sec_logs if log.event_type in ['RETURN_ORDER', 'EXCHANGE_ORDER', 'SUPPLIER_RETURN', 'UNDO_RETURN', 'UNDO_EXCHANGE', 'UNDO_SUPPLIER_RETURN', 'INVOICE_EDIT', 'PURCHASE_EDIT', 'PRICE_STOCK_EDIT'] %}
+                        <tr>
+                            <td class="text-muted small">{{ log.date.split(' ')[1] if ' ' in log.date else log.date }}</td>
+                            <td class="fw-bold text-primary">{{ log.username }}</td>
+                            <td>
+                                {% if 'UNDO' in log.event_type %}
+                                    <span class="badge bg-danger">{{ log.action }}</span>
+                                {% elif 'EDIT' in log.event_type %}
+                                    <span class="badge bg-info text-dark">{{ log.action }}</span>
+                                {% else %}
+                                    <span class="badge bg-warning text-dark">{{ log.action }}</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-start text-muted fw-bold">{{ log.details }}</td>
+                        </tr>
+                        {% else %}<tr><td colspan="4" class="text-muted py-3">কোনো রিটার্ন, আনডু বা এডিট নেই।</td></tr>{% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="tab-pane fade" id="logs">
+            <div class="alert alert-danger py-2 small fw-bold mb-3"><i class="fas fa-user-secret me-2"></i>কে কী কাজ করেছে তার সম্পূর্ণ লাইভ ট্র্যাকিং।</div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle text-center">
+                    <thead class="table-light"><tr><th>Time</th><th>User</th><th>Action</th><th class="text-start">Details</th></tr></thead>
+                    <tbody>
+                        {% for log in sec_logs %}
+                        <tr>
+                            <td class="text-muted small">{{ log.date.split(' ')[1] if ' ' in log.date else log.date }}</td>
+                            <td class="fw-bold text-primary">{{ log.username }}</td>
+                            <td><span class="badge bg-dark">{{ log.action }}</span></td>
+                            <td class="text-start text-muted">{{ log.details }}</td>
+                        </tr>
+                        {% else %}<tr><td colspan="4" class="text-muted py-3">কোনো log নেই।</td></tr>{% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            <div class="mt-3 text-end"><a href="/security_log" class="btn btn-outline-danger btn-sm fw-bold">Full Security Log →</a></div>
+        </div>
+
+    </div>
+</div>
+{% endblock %}

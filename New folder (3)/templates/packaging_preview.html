@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<title>📦 Packaging Preview</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { background: #f4f6f8; font-family: 'Segoe UI', sans-serif; padding: 20px; max-width: 960px; margin: 0 auto; }
+.page-header { background: #2c3e50; color: white; border-radius: 10px; padding: 18px 24px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; }
+.page-header button { background: #e67e22; border: none; color: white; padding: 10px 22px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 15px; }
+.order-list { display: flex; flex-direction: column; gap: 14px; }
+.order-box { background: white; border-radius: 10px; border: 1px solid #dee2e6; box-shadow: 0 2px 8px rgba(0,0,0,0.06); display: flex; align-items: stretch; overflow: hidden; }
+.serial-col { width: 54px; background: #e67e22; color: white; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 900; flex-shrink: 0; }
+.customer-col { flex: 1; padding: 14px 18px; border-right: 2px dashed #e9ecef; }
+.order-id-label { font-size: 11px; color: #999; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; }
+.order-id-big { font-size: 26px; font-weight: 900; color: #2c3e50; line-height: 1.1; }
+.customer-name { font-size: 18px; font-weight: 800; color: #111; margin-top: 8px; }
+.info-line { font-size: 13px; color: #555; margin-top: 3px; }
+.badges { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.cod-badge { background: #d4edda; color: #155724; border-radius: 6px; padding: 5px 12px; font-weight: 800; font-size: 15px; }
+.courier-badge { background: #cce5ff; color: #004085; border-radius: 6px; padding: 5px 10px; font-size: 13px; font-weight: 700; }
+.track-badge { background: #f8f9fa; color: #444; border-radius: 6px; padding: 5px 10px; font-size: 12px; font-weight: 600; border: 1px solid #dee2e6; }
+.products-col { width: 340px; flex-shrink: 0; padding: 14px 16px; }
+.products-title { font-size: 12px; font-weight: 800; color: #888; text-transform: uppercase; letter-spacing: 1px; border-bottom: 1px solid #eee; padding-bottom: 6px; margin-bottom: 8px; }
+.product-row { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px solid #f5f5f5; }
+.product-row:last-child { border-bottom: none; }
+.product-img { width: 42px; height: 42px; object-fit: cover; border-radius: 6px; border: 1px solid #ddd; flex-shrink: 0; }
+.product-img-empty { width: 42px; height: 42px; background: #f0f0f0; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; }
+.product-name { font-weight: 700; font-size: 13px; color: #222; }
+.product-detail { color: #666; font-size: 12px; margin-top: 2px; }
+.product-qty { font-size: 15px; font-weight: 900; color: #e67e22; white-space: nowrap; }
+@media print {
+    body { background: white; padding: 8px; max-width: 100%; }
+    .page-header button { display: none !important; }
+    .order-box { break-inside: avoid; border: 1px solid #bbb; margin-bottom: 10px; }
+    .serial-col { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+</style>
+</head>
+<body>
+<div class="page-header">
+    <div>
+        <h3 style="font-weight:900;margin:0;">📦 Packaging Summary (No Sticker)</h3>
+        <p style="opacity:0.8; margin-top:4px; font-size:14px;">{{ orders|length }} টি Order — দেখে manually প্যাক করুন</p>
+    </div>
+    <div style="display:flex; gap:10px;">
+        <button onclick="window.print()">🖨️ Print করুন</button>
+        <button onclick="window.close()" style="background:rgba(255,255,255,0.15);">✕ বন্ধ</button>
+    </div>
+</div>
+
+<div class="order-list">
+{% for o in orders %}
+<div class="order-box">
+    <div class="serial-col">{{ loop.index }}</div>
+    <div class="customer-col">
+        <div class="order-id-label">Order ID</div>
+        <div class="order-id-big">#{{ o.invoice_no }}</div>
+        <div class="customer-name">{{ o.sale.customer_name }}</div>
+        <div class="info-line">📞 {{ o.sale.mobile }}</div>
+        <div class="info-line">📍 {% if o.sale.district %}{{ o.sale.district }}{% endif %}{% if o.sale.thana %}, {{ o.sale.thana }}{% endif %}</div>
+        {% if o.sale.address %}<div class="info-line" style="color:#777;">{{ o.sale.address }}</div>{% endif %}
+        <div class="badges">
+            <span class="cod-badge">COD: ৳{{ o.sale.net_payable }}</span>
+            {% if o.dq.courier_name %}<span class="courier-badge">🚚 {{ o.dq.courier_name }}</span>{% endif %}
+            {% if o.dq.tracking_id %}<span class="track-badge">Track: {{ o.dq.tracking_id }}</span>{% endif %}
+        </div>
+    </div>
+    <div class="products-col">
+        <div class="products-title">📦 Products to Pack</div>
+        {% for item in o.order_items %}
+        <div class="product-row">
+            {% if item.image_url %}<img src="{{ item.image_url }}" class="product-img" alt="">
+            {% else %}<div class="product-img-empty">📦</div>{% endif %}
+            <div style="flex:1;">
+                <div class="product-name">{{ item.item_name }}</div>
+                <div class="product-detail">{% if item.color %}{{ item.color }}{% endif %}{% if item.color and item.size %} · {% endif %}{% if item.size %}{{ item.size }}{% endif %}</div>
+            </div>
+            <span class="product-qty">× {{ item.qty }}</span>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endfor %}
+</div>
+
+<script>
+window.onload = function() { setTimeout(() => { window.print(); }, 500); }
+</script>
+</body>
+</html>

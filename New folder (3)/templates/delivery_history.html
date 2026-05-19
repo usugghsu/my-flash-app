@@ -1,0 +1,208 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="container-fluid mt-2 mb-5">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h3 class="fw-bold m-0" style="color:#b45f06;">
+            <i class="fas fa-truck-fast me-2"></i>Delivery History &amp; Tracking
+        </h3>
+        <a href="/" class="btn btn-outline-dark btn-sm fw-bold shadow-sm">
+            <i class="fas fa-arrow-left me-1"></i> Dashboard
+        </a>
+    </div>
+
+    <div class="d-flex gap-2 mb-3">
+        <button type="button" id="btnToday" class="btn btn-warning fw-bold shadow-sm px-4 text-dark" onclick="switchTab('today')">
+            <i class="fas fa-calendar-day me-2"></i>আজকের ডেলিভারি (Today)
+        </button>
+        <button type="button" id="btnAll" class="btn btn-outline-secondary fw-bold shadow-sm px-4" onclick="switchTab('all')">
+            <i class="fas fa-boxes-archive me-2"></i>পূর্বের সকল রেকর্ড (All History)
+        </button>
+    </div>
+
+    <div class="card border-0 shadow-sm rounded-4 mb-4 bg-white p-3">
+        <div class="row g-2 align-items-center">
+            <div class="col-md-5">
+                <div class="input-group">
+                    <span class="input-group-text bg-light border-warning text-warning fw-bold">
+                        <i class="fas fa-search"></i>
+                    </span>
+                    <input type="text" id="searchInput" class="form-control border-warning shadow-none" placeholder="Invoice No, Customer, Mobile, Tracking ID..." onkeyup="applyFilters()">
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="input-group">
+                    <span class="input-group-text bg-light small fw-bold text-muted">From</span>
+                    <input type="date" id="startDate" class="form-control shadow-none" onchange="applyFilters()">
+                </div>
+            </div>
+            <div class="col-md-3">
+                <div class="input-group">
+                    <span class="input-group-text bg-light small fw-bold text-muted">To</span>
+                    <input type="date" id="endDate" class="form-control shadow-none" onchange="applyFilters()">
+                </div>
+            </div>
+            <div class="col-md-1 text-end">
+                <button type="button" class="btn btn-danger w-100 fw-bold shadow-sm" onclick="resetFilters()" title="Reset Filters">
+                    <i class="fas fa-rotate-left"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm rounded-4 overflow-hidden">
+        <div class="table-responsive">
+            <table class="table table-hover mb-0 align-middle text-center bg-white" id="dataTable">
+                <thead style="background:#b45f06;color:white;">
+                    <tr>
+                        <th>Date</th>
+                        <th>Invoice</th>
+                        <th class="text-start">Customer</th>
+                        <th>Mobile</th>
+                        <th>Courier</th>
+                        <th class="text-start">Order ID / Tracking</th>
+                        <th class="text-end">Amount</th>
+                        <th>Payment Status</th>
+                    </tr>
+                </thead>
+                <tbody id="historyTableBody">
+                {% for h in history %}
+                <tr class="history-row" data-date="{{ h.date or h.created_at or '' }}">
+                    <td>
+                        <span class="small fw-bold text-muted d-block row-date-text">
+                            {{ h.date or h.created_at or "N/A" }}
+                        </span>
+                    </td>
+                    <td><span class="badge bg-warning text-dark fs-6">{{ h.invoice_no }}</span></td>
+                    <td class="text-start fw-bold text-dark">{{ h.customer_name }}</td>
+                    <td><code>{{ h.mobile }}</code></td>
+                    <td><span class="badge bg-secondary">{{ h.courier_name }}</span></td>
+                    <td class="text-start">
+                        <span class="d-block small text-muted">Order ID: <b>{{ h.courier_order_id or "N/A" }}</b></span>
+                        <span class="d-block small text-muted">Tracking: <b>{{ h.tracking_id or "N/A" }}</b></span>
+                    </td>
+                    <td class="text-end fw-bold text-success fs-6">৳ {{ h.net_payable | int }}</td>
+                    <td>
+                        {% if h.pay_status == 'Paid' %}
+                            <span class="badge bg-success"><i class="fas fa-check-circle"></i> Collected</span>
+                        {% else %}
+                            <span class="badge bg-danger"><i class="fas fa-clock"></i> Pending (Due)</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% else %}
+                <tr id="emptyRow"><td colspan="8" class="text-center text-muted py-4">কোনো ডেলিভারি রেকর্ড নেই।</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+let currentMode = 'today'; // Page load holei by default 'Today' mode active thakbe
+
+// Ajker date string (YYYY-MM-DD) format-e genarate kora
+function getTodayString() {
+    const today = new Date();
+    const yyyy = today.getFullYear();
+    const mm = String(today.getMonth() + 1).padStart(2, '0');
+    const dd = String(today.getDate()).padStart(2, '0');
+    return `${yyyy}-${mm}-${dd}`;
+}
+
+// Tab switch kora (Today vs All History)
+function switchTab(mode) {
+    currentMode = mode;
+    const btnToday = document.getElementById('btnToday');
+    const btnAll = document.getElementById('btnAll');
+    
+    if (mode === 'today') {
+        btnToday.className = "btn btn-warning fw-bold shadow-sm px-4 text-dark";
+        btnAll.className = "btn btn-outline-secondary fw-bold shadow-sm px-4";
+        // Today view-te custom date field clear rakhlam
+        document.getElementById('startDate').value = '';
+        document.getElementById('endDate').value = '';
+    } else {
+        btnAll.className = "btn btn-warning fw-bold shadow-sm px-4 text-dark";
+        btnToday.className = "btn btn-outline-secondary fw-bold shadow-sm px-4";
+    }
+    applyFilters();
+}
+
+// Sob filter eksathe apply kora (Search box + Date Range + Tab mode)
+function applyFilters() {
+    const searchText = document.getElementById('searchInput').value.toUpperCase().trim();
+    const startDate = document.getElementById('startDate').value;
+    const endDate = document.getElementById('endDate').value;
+    const todayStr = getTodayString();
+    
+    const rows = document.querySelectorAll('.history-row');
+    let visibleCount = 0;
+
+    rows.forEach(row => {
+        const rowText = row.innerText.toUpperCase();
+        let rowDateStr = row.getAttribute('data-date').trim();
+        if (!rowDateStr) {
+            rowDateStr = row.querySelector('.row-date-text').innerText.trim();
+        }
+        
+        let showRow = true;
+
+        // 1. Text Search match
+        if (searchText !== '' && !rowText.includes(searchText)) {
+            showRow = false;
+        }
+
+        // 2. Tab Mode / Date range check
+        if (currentMode === 'today') {
+            // Ajker tab active thakle row er date ajker date er sathe match korte hobe
+            if (!rowDateStr.includes(todayStr)) {
+                showRow = false;
+            }
+        } else {
+            // 'All History' mode-e custom start/end date check
+            if (startDate && rowDateStr < startDate) {
+                showRow = false;
+            }
+            if (endDate && rowDateStr > endDate) {
+                showRow = false;
+            }
+        }
+
+        // Row show ba hide kora
+        if (showRow) {
+            row.style.display = "";
+            visibleCount++;
+        } else {
+            row.style.display = "none";
+        }
+    });
+
+    // Jodi kono data na pawa jay tokhon 'No Result' message show kora
+    let emptyRow = document.getElementById('emptyRow');
+    const emptyFilterRow = document.getElementById('emptyFilterRow');
+    
+    if (!emptyRow && visibleCount === 0 && rows.length > 0) {
+        if (!emptyFilterRow) {
+            const tbody = document.getElementById('historyTableBody');
+            tbody.insertAdjacentHTML('beforeend', `<tr id="emptyFilterRow"><td colspan="8" class="text-center text-danger py-4 fw-bold">কোনো ফলাফল পাওয়া যায়নি।</td></tr>`);
+        }
+    } else if (visibleCount > 0 && emptyFilterRow) {
+        emptyFilterRow.remove();
+    }
+}
+
+// Reset button e click korle shob clear kore 'All History' te niye jabe
+function resetFilters() {
+    document.getElementById('searchInput').value = '';
+    document.getElementById('startDate').value = '';
+    document.getElementById('endDate').value = '';
+    switchTab('all'); 
+}
+
+// Page load howar sathe sathei 'Today' tab auto active kore dewa
+document.addEventListener('DOMContentLoaded', function() {
+    switchTab('today');
+});
+</script>
+{% endblock %}

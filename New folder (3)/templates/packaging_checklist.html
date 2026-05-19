@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<title>📋 Packaging Checklist (Batch #{{ batch.id }})</title>
+<style>
+    * { box-sizing: border-box; }
+    body { font-family: 'Segoe UI', sans-serif; background: #eee; margin: 0; padding: 0; }
+
+    /* A4 Size Print Settings */
+    @page {
+        size: A4 portrait;
+        margin: 12mm;
+    }
+
+    .screen-bar { background: #27ae60; color: white; padding: 15px 25px; display: flex; justify-content: space-between; align-items: center; }
+    .screen-bar button { background: #145a32; border: none; color: white; padding: 10px 24px; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 16px; transition: 0.2s; }
+    .screen-bar button:hover { background: #0e4324; }
+
+    .page-wrap { max-width: 960px; margin: 20px auto; background: white; padding: 30px; border-radius: 10px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); }
+
+    .header { border-bottom: 3px solid #2c3e50; padding-bottom: 15px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: flex-end; }
+    .title { font-size: 26px; font-weight: 900; color: #2c3e50; letter-spacing: 0.5px; }
+
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+    th, td { border: 1px solid #ccc; padding: 10px 8px; text-align: left; vertical-align: top; }
+    th { background: #f8f9fa; color: #333; font-weight: 800; text-transform: uppercase; font-size: 12px; }
+
+    .qty-badge { background: #e67e22; color: white; padding: 2px 8px; border-radius: 4px; font-weight: bold; font-size: 12px; margin-left: 4px; }
+    .first-print { background: #27ae60; color: white; padding: 6px 12px; border-radius: 6px; font-size: 14px; font-weight: bold; }
+    .re-print { background: #e74c3c; color: white; padding: 6px 12px; border-radius: 6px; font-size: 14px; font-weight: bold; }
+
+    /* Product row in checklist — image + name + color/size */
+    .product-list { list-style: none; padding: 0; margin: 0; }
+    .product-list li { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px dashed #eee; }
+    .product-list li:last-child { border-bottom: none; }
+    
+    /* Image size increased */
+    .product-list .p-img { width: 60px; height: 60px; object-fit: cover; border-radius: 6px; border: 1px solid #ddd; flex-shrink: 0; }
+    .product-list .p-img-empty { width: 60px; height: 60px; background: #f5f5f5; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0; }
+    
+    .product-list .p-info { flex: 1; }
+    .product-list .p-name { font-size: 14px; font-weight: 700; color: #222; }
+    .product-list .p-detail { font-size: 12px; color: #888; margin-top: 2px; }
+    .product-list .p-qty { background: #e67e22; color: white; padding: 3px 10px; border-radius: 4px; font-weight: 900; font-size: 14px; white-space: nowrap; }
+
+    /* Confirm checkbox column */
+    .check-col { text-align: center; }
+    .check-col input[type="checkbox"] { width: 22px; height: 22px; accent-color: #27ae60; }
+
+    @media print {
+        body { background: white; }
+        .screen-bar { display: none !important; }
+        .page-wrap { box-shadow: none; margin: 0; padding: 0; max-width: 100%; border-radius: 0; }
+        table { font-size: 12px; }
+        /* Keep images relatively large even in print */
+        .product-list .p-img, .product-list .p-img-empty { width: 50px; height: 50px; }
+        .check-col input[type="checkbox"] { width: 18px; height: 18px; }
+    }
+</style>
+</head>
+<body>
+
+<div class="screen-bar">
+    <div>
+        <strong style="font-size: 18px;">📋 Packaging Checklist</strong>
+        <span style="opacity: 0.8; margin-left: 10px;">(Batch #{{ batch.id }})</span>
+    </div>
+    <button onclick="window.print()">🖨️ Print Checklist</button>
+</div>
+
+<div class="page-wrap">
+    <div class="header">
+        <div>
+            <div class="title">Packaging Checklist</div>
+            <div style="color: #666; margin-top: 5px; font-size: 15px;">
+                Batch: <strong style="color: black;">#{{ batch.id }}</strong> &nbsp;|&nbsp;
+                Date: <strong>{{ batch.batch_date }}</strong> &nbsp;|&nbsp;
+                Total: <strong>{{ batch.total_orders }} Orders</strong>
+            </div>
+        </div>
+        <div>
+            {% if batch.checklist_printed and batch.checklist_printed > 1 %}
+                <div class="re-print">⚠️ RE-PRINT ({{ batch.checklist_printed }} বার)</div>
+            {% else %}
+                <div class="first-print">✅ NEW PRINT</div>
+            {% endif %}
+        </div>
+    </div>
+
+    <table>
+        <thead>
+            <tr>
+                <th width="4%">#</th>
+                <th width="22%">Invoice & Customer</th>
+                <th width="18%">Courier & Track ID</th>
+                <th width="38%">📦 Products to Pack</th>
+                <th width="12%">COD ৳</th>
+                <th width="6%" class="check-col">✓</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for order in orders %}
+            <tr>
+                <td style="text-align: center; font-size: 18px; font-weight: 900; color: #e67e22;">{{ order.serial }}</td>
+                <td>
+                    <strong style="font-size: 22px; color: #2980b9;">#{{ order.invoice_no }}</strong><br>
+                    <span style="font-weight: 700; color: #333; font-size: 14px; display: inline-block; margin-top: 4px;">{{ order.customer_name }}</span><br>
+                    <span style="font-size: 12px; color: #555;">📞 {{ order.mobile }}</span><br>
+                    {% if order.district %}<span style="font-size: 11px; color: #777;">📍 {{ order.district }}{% if order.thana %}, {{ order.thana }}{% endif %}</span>{% endif %}
+                </td>
+                <td>
+                    {% if order.courier_name %}<strong style="color: #d35400;">🚚 {{ order.courier_name }}</strong><br>{% endif %}
+                    {% if order.tracking_id %}
+                        <span style="font-size:12px; font-weight:bold; color:#333; background:#f0f0f0; padding:2px 6px; border-radius:4px; display:inline-block; margin-top:3px;">{{ order.tracking_id }}</span>
+                    {% else %}
+                        <span style="color:#aaa; font-size:11px;">No Tracking ID</span>
+                    {% endif %}
+                </td>
+                <td>
+                    <ul class="product-list">
+                    {% for item in order.order_items %}
+                        <li>
+                            {% if item.image_url %}
+                            <img src="{{ item.image_url }}" class="p-img" alt="Product Image">
+                            {% else %}
+                            <div class="p-img-empty">📦</div>
+                            {% endif %}
+                            <div class="p-info">
+                                <div class="p-name">{{ item.item_name }}</div>
+                                <div class="p-detail">
+                                    {% if item.color %}{{ item.color }}{% endif %}
+                                    {% if item.color and item.size %} · {% endif %}
+                                    {% if item.size %}{{ item.size }}{% endif %}
+                                </div>
+                            </div>
+                            <span class="p-qty">× {{ item.qty }}</span>
+                        </li>
+                    {% endfor %}
+                    </ul>
+                </td>
+                <td style="font-size: 18px; font-weight: 900; color: #27ae60; white-space: nowrap;">৳{{ order.net_payable }}</td>
+                <td class="check-col">
+                    <input type="checkbox" title="Packed ✓">
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <div style="margin-top: 30px; text-align: center; color: #777; font-size: 12px; font-weight: 600;">
+        Generated by ERP System &nbsp;|&nbsp; Print Date: <script>document.write(new Date().toLocaleString('bn-BD'));</script>
+    </div>
+</div>
+
+<script>
+window.onload = function() {
+    // ✅ FIX: Checklist print count track করা
+    fetch('/api/packaging/mark_checklist_printed/{{ batch.id }}', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' }
+    }).catch(() => {}); // Silent fail OK
+
+    // অটো প্রিন্ট বন্ধ করে দেওয়া হয়েছে:
+    // setTimeout(() => { window.print(); }, 600);
+}
+</script>
+
+</body>
+</html>

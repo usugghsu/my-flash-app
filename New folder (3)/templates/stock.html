@@ -1,0 +1,628 @@
+{% extends 'base.html' %}
+
+{% block head %}
+<style>
+    .nav-pills .nav-link { border-radius: 10px; margin-right: 10px; color: #555; background: #e9ecef; transition: 0.3s; font-weight: bold;}
+    .nav-pills .nav-link.active { background: #1155cc; color: white; box-shadow: 0 4px 10px rgba(17,85,204,0.3); }
+    
+    .product-box { border: none; border-radius: 15px; box-shadow: 0 5px 15px rgba(0,0,0,0.05); transition: 0.3s; background: white; overflow: hidden; height: 100%;}
+    .product-box:hover { transform: translateY(-5px); box-shadow: 0 10px 25px rgba(0,0,0,0.1); }
+    .product-img { width: 100%; height: 180px; object-fit: cover; border-bottom: 3px solid #e8f0fe; background: #f8f9fa; transition: 0.2s;}
+    .product-img:hover { filter: brightness(0.9); }
+    
+    .variant-table { font-size: 13px; margin-bottom: 0; }
+    .variant-table th, .variant-table td { padding: 8px 5px; vertical-align: middle; border-color: #f1f1f1;}
+    .bazar-input { width: 50px; text-align: center; border: 2px solid #1cc88a; border-radius: 5px; display: none; font-weight: bold; padding: 2px;}
+    
+    .perf-box { background: #e8f0fe; border-left: 3px solid #1155cc; padding: 5px 8px; border-radius: 4px; font-size: 11px; }
+    .perf-hot { background: #fdf5f5; border-left: 3px solid #e74a3b; color: #e74a3b; }
+    
+    .combo-card { border: 2px solid #f6c23e; border-radius: 12px; background: #fffdf6; }
+    
+    .panel-transition { display: none; animation: fadeIn 0.4s; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+    .table-thumb { width: 65px; height: 65px; object-fit: cover; border-radius: 8px; border: 1px solid #ddd; box-shadow: 0 2px 4px rgba(0,0,0,0.1); transition: 0.2s; }
+    .table-thumb:hover { transform: scale(1.1); box-shadow: 0 4px 8px rgba(0,0,0,0.2); }
+    .table-thumb-placeholder { width: 65px; height: 65px; background: #f0f0f0; border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #ccc; border: 1px solid #ddd; font-size: 24px; margin: 0 auto;}
+
+    @media print {
+        body * { visibility: hidden; }
+        #printArea, #printArea * { visibility: visible; }
+        #printArea { position: absolute; left: 0; top: 0; width: 100%; }
+        .no-print { display: none !important; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid mb-5 mt-2">
+    
+    <div class="d-flex justify-content-between align-items-center mb-4 no-print">
+        <h3 class="fw-bold text-dark m-0"><i class="fas fa-th-large text-primary me-2"></i>Smart Inventory Management</h3>
+        <div>
+            <button class="btn btn-outline-danger fw-bold shadow-sm me-2" onclick="showWatchlist()"><i class="fas fa-clock me-1"></i>Watchlist (বিবেচনা)</button>
+            <button class="btn btn-success fw-bold shadow-sm" onclick="printBazarList()"><i class="fas fa-print me-2"></i>Print Bazar List</button>
+        </div>
+    </div>
+
+    <div class="modal fade no-print" id="imageViewerModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content bg-transparent border-0">
+                <div class="modal-header border-0 pb-0">
+                    <button type="button" class="btn-close btn-close-white ms-auto" data-bs-dismiss="modal" style="filter: invert(1); opacity: 1;"></button>
+                </div>
+                <div class="modal-body text-center p-0">
+                    <img id="fullScreenImage" src="" class="img-fluid rounded-4 shadow-lg" style="max-height: 85vh; object-fit: contain; border: 4px solid white;">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="printArea" class="d-none d-print-block mb-4 text-center">
+        <h2 class="fw-bold">🛒 Procurement / Bazar List</h2>
+        <table class="table table-bordered text-center mt-3 align-middle" id="printTable">
+            <thead class="table-dark">
+                <tr>
+                    <th style="width: 120px;">Image</th>
+                    <th>Base Code</th>
+                    <th>Variant Code</th>
+                    <th class="text-start">Product Details</th>
+                    <th>Last Buy ৳</th>
+                    <th>Stock</th>
+                    <th>Buy Qty</th>
+                </tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+    </div>
+
+    <div class="modal fade no-print" id="watchlistModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered modal-xl">
+            <div class="modal-content border-0 shadow-lg rounded-4">
+                <div class="modal-header bg-danger text-white rounded-top-4 border-0">
+                    <h5 class="modal-title fw-bold"><i class="fas fa-clock me-2"></i>বিবেচনায় রাখা প্রোডাক্ট (Watchlist)</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-4 bg-light">
+                    <table class="table table-bordered bg-white text-center align-middle shadow-sm">
+                        <thead class="table-danger">
+                            <tr>
+                                <th><input type="checkbox" onchange="toggleAllWatchlist(this)" style="transform:scale(1.3);"></th>
+                                <th>View</th>
+                                <th class="text-start">Code & Info</th>
+                                <th>Performance</th>
+                                <th>Buy Qty</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="watchlistContainer"></tbody>
+                    </table>
+                </div>
+                <div class="modal-footer border-0 justify-content-between bg-light rounded-bottom-4">
+                    <button type="button" class="btn btn-outline-danger fw-bold" onclick="deleteSelectedWatchlist()"><i class="fas fa-trash me-2"></i>Delete Selected</button>
+                    <button type="button" class="btn btn-success fw-bold px-4" onclick="printWatchlist()"><i class="fas fa-print me-2"></i>Print Selected</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <ul class="nav nav-pills mb-4 no-print">
+        <li class="nav-item"><button class="nav-link active px-4" data-bs-toggle="pill" data-bs-target="#regular-products" onclick="closeActionPanel()"><i class="fas fa-box me-2"></i>Product Boxes</button></li>
+        <li class="nav-item"><button class="nav-link px-4" data-bs-toggle="pill" data-bs-target="#combo-manager"><i class="fas fa-layer-group me-2 text-warning"></i>Combo Creator</button></li>
+    </ul>
+
+    <div class="tab-content no-print">
+        
+        <div class="tab-pane fade show active" id="regular-products">
+            
+            {% set total_items = grouped_products|length %}
+            {% set low_stock = grouped_products | selectattr('total_stock', 'le', 5) | selectattr('total_stock', 'gt', 0) | list | length %}
+            {% set out_of_stock = grouped_products | selectattr('total_stock', 'eq', 0) | list | length %}
+
+            <div class="row g-4 mb-4">
+                <div class="col-md-4">
+                    <div class="card border-0 shadow-sm p-3 rounded-4 bg-white" style="border-left: 5px solid #4e73df; cursor:pointer;" onclick="closeActionPanel()">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div><p class="text-muted fw-bold mb-1 small">Total Base Products</p><h3 class="fw-bold text-dark m-0">{{ total_items }}</h3></div>
+                            <i class="fas fa-box-open fa-2x text-primary opacity-50"></i>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="card border-0 shadow-sm p-3 rounded-4" style="border-left: 5px solid #f6c23e; background: #fffcf0; cursor:pointer;" onclick="openActionPanel('low')">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div><p class="fw-bold mb-1 small" style="color: #d8a018;"><i class="fas fa-exclamation-triangle me-1"></i>Low Stock Alert (<= 5)</p><h3 class="fw-bold m-0" style="color: #d8a018;">{{ low_stock }}</h3></div>
+                            <i class="fas fa-arrow-circle-right fa-2x text-warning opacity-50"></i>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-md-4">
+                    <div class="card border-0 shadow-sm p-3 rounded-4" style="border-left: 5px solid #e74a3b; background: #fef2f2; cursor:pointer;" onclick="openActionPanel('out')">
+                        <div class="d-flex justify-content-between align-items-center">
+                            <div><p class="text-danger fw-bold mb-1 small"><i class="fas fa-times-circle me-1"></i>Out of Stock</p><h3 class="fw-bold text-danger m-0">{{ out_of_stock }}</h3></div>
+                            <i class="fas fa-arrow-circle-right fa-2x text-danger opacity-50"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="mainLedger" style="display: block;">
+                <div class="row mb-4">
+                    <div class="col-md-6 offset-md-3">
+                        <input type="text" id="searchInput" class="form-control form-control-lg border-primary shadow-sm text-center fw-bold" placeholder="🔍 Search product by Name or Code..." onkeyup="filterBoxes()">
+                    </div>
+                </div>
+
+                <div class="row g-4" id="boxContainer">
+                    {% for gp in grouped_products %}
+                    <div class="col-md-4 col-lg-3 box-wrapper">
+                        <div class="product-box">
+                            {% if gp.variants[0].image_url %} 
+                                <img src="{{ gp.variants[0].image_url }}" class="product-img" alt="Product Image" style="cursor: pointer;" onclick="viewImage('{{ gp.variants[0].image_url }}')" title="Click to view full screen">
+                            {% else %} 
+                                <div class="product-img d-flex align-items-center justify-content-center text-muted" style="font-size: 40px;"><i class="fas fa-image opacity-50"></i></div> 
+                            {% endif %}
+                            
+                            <div class="p-3 pb-0">
+                                <h5 class="fw-bold text-dark mb-1 box-title">{{ gp.base_name }}</h5>
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <span class="badge bg-primary box-code">{{ gp.base_code }}</span>
+                                    <span class="badge {% if gp.total_stock == 0 %}bg-danger{% elif gp.total_stock <= 5 %}bg-warning text-dark{% else %}bg-success{% endif %} fs-6">Total Stock: {{ gp.total_stock }}</span>
+                                </div>
+                            </div>
+
+                            <div class="p-2 pt-0">
+                                <table class="table variant-table text-center table-hover">
+                                    <thead class="table-light text-muted"><tr><th>Variant</th><th>Stock</th><th>Bazar</th></tr></thead>
+                                    <tbody>
+                                        {% for v in gp.variants %}
+                                        <tr class="variant-row" data-stock="{{ v.stock }}">
+                                            <td class="text-start fw-bold text-dark variant-code">
+                                                {% if v.item_code == gp.base_code %} Default {% else %} {{ v.item_code | replace(gp.base_code + '-', '') }} {% endif %}
+                                            </td>
+                                            <td><span class="badge {% if v.stock == 0 %}bg-danger{% elif v.stock <= 5 %}bg-warning text-dark{% else %}bg-success{% endif %} variant-stock">{{ v.stock }}</span></td>
+                                            <td>
+                                                <input type="checkbox" class="bazar-check form-check-input border-secondary" style="transform: scale(1.3); cursor: pointer;" onchange="toggleBuyInput(this)">
+                                                <input type="number" class="bazar-input mt-1" placeholder="Qty">
+                                                
+                                                <input type="hidden" class="hidden-base-code" value="{{ gp.base_code }}">
+                                                <input type="hidden" class="hidden-full-code" value="{{ v.item_code }}">
+                                                <input type="hidden" class="hidden-full-name" value="{{ v.item_name }}">
+                                                <input type="hidden" class="hidden-image-url" value="{{ v.image_url or '' }}">
+                                                <input type="hidden" class="hidden-buy-price" value="{{ v.buy_price }}">
+                                                <input type="hidden" class="hidden-first-sale" value="{{ v.first_sale }}">
+                                                <input type="hidden" class="hidden-total-sold" value="{{ v.total_sold }}">
+                                            </td>
+                                        </tr>
+                                        {% endfor %}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div class="card border-0 shadow-lg rounded-4 panel-transition" id="actionPanel">
+                <div class="card-header bg-warning border-bottom p-3 d-flex justify-content-between align-items-center rounded-top-4">
+                    <h5 class="fw-bold text-dark m-0" id="actionTitle"><i class="fas fa-list me-2"></i>Stock List</h5>
+                    <div class="d-flex align-items-center">
+                        <select id="actionStockFilter" class="form-select form-select-sm border-dark shadow-sm fw-bold text-dark text-center me-3" style="width: 130px; cursor: pointer;" onchange="filterActionPanel()">
+                            <option value="all">📦 All View</option>
+                            <option value="0">❌ Stock (0)</option>
+                            <option value="5">⚠️ Stock <= 5</option>
+                            <option value="10">📉 Stock <= 10</option>
+                            <option value="20">📊 Stock <= 20</option>
+                            <option value="30">📊 Stock <= 30</option>
+                        </select>
+                        <button class="btn btn-dark fw-bold btn-sm me-2" onclick="closeActionPanel()"><i class="fas fa-times me-1"></i>Close</button>
+                        <button class="btn btn-success fw-bold btn-sm shadow-sm" onclick="printActionList()"><i class="fas fa-print me-2"></i>Print Selected</button>
+                    </div>
+                </div>
+                <div class="card-body p-0 bg-white rounded-bottom-4">
+                    <table class="table align-middle mb-0 text-center" id="actionTable">
+                        <thead class="bg-light text-dark">
+                            <tr>
+                                <th class="ps-3">Buy</th>
+                                <th>View</th>
+                                <th class="text-start">Product Info</th>
+                                <th>Buy Qty</th>
+                                <th>Stock</th>
+                                <th>Sales Performance</th>
+                                <th class="pe-3">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for gp in grouped_products %}
+                                {% for p in gp.variants %}
+                                <tr class="action-row" data-stock="{{ p.stock }}">
+                                    <td class="ps-4"><input class="form-check-input action-check border-secondary" type="checkbox" style="transform: scale(1.5);"></td>
+                                    <td>
+                                        {% if p.image_url %} <img src="{{ p.image_url }}" class="table-thumb" style="cursor: pointer;" onclick="viewImage('{{ p.image_url }}')" title="Full Screen">
+                                        {% elif gp.variants[0].image_url %} <img src="{{ gp.variants[0].image_url }}" class="table-thumb" style="cursor: pointer;" onclick="viewImage('{{ gp.variants[0].image_url }}')" title="Full Screen">
+                                        {% else %} <div class="table-thumb-placeholder"><i class="fas fa-image"></i></div> {% endif %}
+                                    </td>
+                                    <td class="text-start">
+                                        <b class="text-dark action-name">{{ p.item_name }}</b><br>
+                                        <small class="text-primary fw-bold action-code">{{ p.item_code }}</small>
+                                        <input type="hidden" class="hidden-action-buy-price" value="{{ p.buy_price }}">
+                                    </td>
+                                    <td><input type="number" class="action-qty form-control form-control-sm fw-bold border-success text-center mx-auto" style="width: 70px;" value="10"></td>
+                                    <td><span class="badge fs-5 action-stock {% if p.stock == 0 %}bg-danger{% elif p.stock <= 5 %}bg-warning text-dark{% else %}bg-success{% endif %}">{{ p.stock }}</span></td>
+                                    <td>
+                                        <div class="perf-container mx-auto" data-first="{{ p.first_sale }}" data-sold="{{ p.total_sold }}" style="width: fit-content;">
+                                            <span class="text-muted small"><i class="fas fa-spinner fa-spin"></i></span>
+                                        </div>
+                                    </td>
+                                    <td class="pe-3">
+                                        <button class="btn btn-sm btn-outline-danger fw-bold w-100" onclick="addToWatchlist(this, '{{ p.item_code }}', '{{ p.item_name }}', '{{ p.image_url or "" }}', '{{ p.buy_price }}', '{{ p.first_sale }}', '{{ p.total_sold }}')">
+                                            <i class="fas fa-clock me-1"></i>Later
+                                        </button>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+        </div>
+
+        <div class="tab-pane fade" id="combo-manager">
+            <div class="row g-4">
+                <div class="col-md-5">
+                    <div class="card border-0 shadow-sm rounded-4">
+                        <div class="card-header bg-warning text-dark rounded-top-4 fw-bold fs-5"><i class="fas fa-magic me-2"></i> Create Combo</div>
+                        <div class="card-body p-4 bg-white rounded-bottom-4">
+                            <form action="/stock" method="POST">
+                                <input type="hidden" name="add_combo" value="1">
+                                <div class="row g-2 mb-3">
+                                    <div class="col-6">
+                                        <label class="small fw-bold text-muted">Combo Code</label>
+                                        <input type="text" name="combo_code" class="form-control border-warning fw-bold" required>
+                                    </div>
+                                    <div class="col-6">
+                                        <label class="small fw-bold text-muted">Combo Price ৳</label>
+                                        <input type="number" name="sell_price" class="form-control text-success fw-bold" required>
+                                    </div>
+                                    <div class="col-12">
+                                        <label class="small fw-bold text-muted">Combo Name</label>
+                                        <input type="text" name="combo_name" class="form-control fw-bold" required>
+                                    </div>
+                                </div>
+
+                                <div class="alert alert-info py-2 small fw-bold">
+                                    <i class="fas fa-info-circle me-1"></i> কম্বোতে শুধুমাত্র সেই প্রোডাক্টগুলো দেওয়া যাবে যেগুলোর কোনো Color/Size নেই (Solid Item)।
+                                </div>
+
+                                <datalist id="no_variant_list">
+                                    {% for gp in grouped_products %}
+                                        {% if gp.variants|length == 1 and gp.variants[0].item_code == gp.base_code %}
+                                            <option value="{{ gp.base_code }}">{{ gp.base_name }}</option>
+                                        {% endif %}
+                                    {% endfor %}
+                                </datalist>
+
+                                <div id="comp-container">
+                                    <div class="input-group mb-2 comp-row">
+                                        <span class="input-group-text bg-light fw-bold">Item 1</span>
+                                        <input list="no_variant_list" name="comp_code[]" class="form-control border-primary fw-bold" placeholder="Code (No Color/Size)" required autocomplete="off">
+                                        <input type="number" name="comp_qty[]" class="form-control text-center" value="1" style="max-width: 60px;">
+                                    </div>
+                                    <div class="input-group mb-2 comp-row">
+                                        <span class="input-group-text bg-light fw-bold">Item 2</span>
+                                        <input list="no_variant_list" name="comp_code[]" class="form-control border-primary fw-bold" placeholder="Code (No Color/Size)" required autocomplete="off">
+                                        <input type="number" name="comp_qty[]" class="form-control text-center" value="1" style="max-width: 60px;">
+                                    </div>
+                                </div>
+                                <button type="button" class="btn btn-sm btn-outline-primary mb-4 fw-bold" onclick="addComp()"><i class="fas fa-plus"></i> Add Item</button>
+                                <button type="submit" class="btn btn-warning text-dark w-100 fw-bold fs-5 shadow-sm"><i class="fas fa-save"></i> Save Combo</button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-md-7">
+                    <h5 class="fw-bold text-dark mb-3"><i class="fas fa-clipboard-list text-warning"></i> Active Combos</h5>
+                    <div class="row">
+                        {% for item in combos %}
+                        {% set c = item.combo %}
+                        <div class="col-md-6 mb-3">
+                            <div class="combo-card p-3 shadow-sm h-100">
+                                <h5 class="fw-bold text-dark mb-1">{{ c.combo_name }}</h5>
+                                <span class="badge bg-dark mb-2">{{ c.combo_code }}</span> <span class="badge bg-success">৳{{ c.sell_price }}</span>
+                                <span class="badge {% if c.dyn_stock == 0 %}bg-danger{% else %}bg-primary{% endif %} float-end">Can Make: {{ c.dyn_stock | int }}</span>
+                                <div class="bg-white p-2 rounded border mt-2">
+                                    <ul class="mb-0 ps-3 small fw-bold text-primary">
+                                        {% for comp in item.components %}
+                                            <li>{{ comp.item_name }} <span class="text-muted">({{ comp.item_code }})</span></li>
+                                        {% endfor %}
+                                    </ul>
+                                </div>
+                                <div class="mt-3 text-end">
+                                    <button class="btn btn-sm btn-outline-danger fw-bold shadow-sm" onclick="deleteCombo('{{ c.combo_code }}')"><i class="fas fa-trash-alt me-1"></i> Delete Combo</button>
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<script>
+    // 🔴 Full Screen Image Viewer function
+    function viewImage(url) {
+        if(!url) return;
+        document.getElementById('fullScreenImage').src = url;
+        new bootstrap.Modal(document.getElementById('imageViewerModal')).show();
+    }
+
+    function filterBoxes() {
+        let input = document.getElementById("searchInput").value.toUpperCase();
+        document.querySelectorAll(".box-wrapper").forEach(box => {
+            let title = box.querySelector(".box-title").innerText.toUpperCase();
+            let code = box.querySelector(".box-code").innerText.toUpperCase();
+            box.style.display = (title.includes(input) || code.includes(input)) ? "" : "none";
+        });
+    }
+
+    function toggleBuyInput(checkbox) {
+        let input = checkbox.nextElementSibling;
+        if(checkbox.checked) { input.style.display = "block"; input.focus(); } 
+        else { input.style.display = "none"; input.value = ""; }
+    }
+
+    function filterActionPanel() {
+        let limitVal = document.getElementById("actionStockFilter").value;
+        document.querySelectorAll('.action-row').forEach(row => {
+            let stock = parseInt(row.getAttribute('data-stock'));
+            
+            // Watchlist এ চলে যাওয়া আইটেমগুলো হাইড থাকবে
+            if(row.style.opacity === '0' || (row.style.display === 'none' && row.style.opacity === '0')) return;
+
+            if (limitVal === "all") {
+                row.style.display = '';
+            } else {
+                let limit = parseInt(limitVal);
+                if (limit === 0) {
+                    row.style.display = (stock === 0) ? '' : 'none';
+                } else {
+                    row.style.display = (stock > 0 && stock <= limit) ? '' : 'none';
+                }
+            }
+        });
+    }
+
+    // 🔴 Action Panel & Performance Logic
+    function openActionPanel(type) {
+        document.getElementById('mainLedger').style.display = 'none';
+        document.getElementById('actionPanel').style.display = 'block';
+        
+        let filterDropdown = document.getElementById('actionStockFilter');
+
+        if(type === 'low') {
+            filterDropdown.value = "5";
+        } else if(type === 'out') {
+            filterDropdown.value = "0";
+        } else {
+            filterDropdown.value = "all";
+        }
+
+        // প্রথমে সব রো রিস্টোর করা, এরপর ফিল্টার অনুযায়ী লুকানো
+        document.querySelectorAll('.action-row').forEach(row => {
+            if(row.style.opacity !== '0' && row.style.opacity !== '0.3') {
+                row.style.display = '';
+            }
+        });
+
+        filterActionPanel(); // ফিল্টার অনুযায়ী ডাটা দেখাবে
+        calculatePerformance();
+    }
+
+    function closeActionPanel() {
+        document.getElementById('actionPanel').style.display = 'none';
+        document.getElementById('mainLedger').style.display = 'block';
+    }
+
+    function getPerformanceHtml(firstSale, totalSold) {
+        if (!firstSale || firstSale === "None" || totalSold === 0) {
+            return '<div class="perf-box text-muted"><i class="fas fa-info-circle"></i> এখনো বিক্রি হয়নি</div>';
+        }
+        let diffDays = Math.ceil(Math.abs(new Date() - new Date(firstSale)) / (1000 * 60 * 60 * 24)) || 1;
+        let avg = (totalSold / diffDays).toFixed(2);
+
+        if (avg >= 2.0) return `<div class="perf-box perf-hot fw-bold"><i class="fas fa-fire"></i> Hot Selling! (${avg}/day)<br><span class="text-muted fw-normal">Total ${totalSold} in ${diffDays} days</span></div>`;
+        else if (avg >= 0.5) return `<div class="perf-box fw-bold text-success border-success"><i class="fas fa-chart-line"></i> Good Sell (${avg}/day)<br><span class="text-muted fw-normal">Total ${totalSold} in ${diffDays} days</span></div>`;
+        else return `<div class="perf-box fw-bold text-secondary border-secondary"><i class="fas fa-bed"></i> Slow Sell (${avg}/day)<br><span class="text-muted fw-normal">Total ${totalSold} in ${diffDays} days</span></div>`;
+    }
+
+    function calculatePerformance() {
+        document.querySelectorAll('.perf-container').forEach(box => {
+            let firstSale = box.getAttribute('data-first');
+            let totalSold = parseInt(box.getAttribute('data-sold')) || 0;
+            box.innerHTML = getPerformanceHtml(firstSale, totalSold);
+        });
+    }
+
+    // 🔴 Watchlist Logic Magic (Hide Row on Later)
+    let watchlist = JSON.parse(localStorage.getItem('pagla_watchlist')) || [];
+
+    function addToWatchlist(btn, code, name, img, buyPrice, firstSale, totalSold) {
+        let row = btn.closest('tr');
+        let qty = row.querySelector('.action-qty').value;
+        if (!watchlist.find(item => item.code === code)) {
+            watchlist.push({code: code, name: name, qty: qty, img: img, buyPrice: buyPrice, firstSale: firstSale, totalSold: totalSold});
+            localStorage.setItem('pagla_watchlist', JSON.stringify(watchlist));
+            
+            // Magic: Hide the row smoothly!
+            row.style.transition = "0.3s";
+            row.style.opacity = "0";
+            setTimeout(() => { row.style.display = "none"; }, 300);
+        }
+    }
+
+    function showWatchlist() {
+        let container = document.getElementById('watchlistContainer');
+        container.innerHTML = watchlist.length === 0 ? "<tr><td colspan='6' class='text-muted py-4 fw-bold'>বিবেচনায় রাখা কোনো প্রোডাক্ট নেই।</td></tr>" : "";
+        watchlist.forEach(item => {
+            let imgHtml = item.img ? `<img src="${item.img}" class="table-thumb" style="cursor:pointer;" onclick="viewImage('${item.img}')" title="Full Screen">` : `<div class="table-thumb-placeholder"><i class="fas fa-image"></i></div>`;
+            let perfHtml = getPerformanceHtml(item.firstSale, item.totalSold);
+
+            container.innerHTML += `<tr>
+                <td><input type="checkbox" class="wl-check border-secondary" value="${item.code}" style="transform:scale(1.3);"></td>
+                <td>${imgHtml}</td>
+                <td class="text-start">
+                    <b class="text-dark wl-name">${item.name}</b><br>
+                    <small class="text-primary fw-bold wl-code">${item.code}</small>
+                    <input type="hidden" class="wl-buy-price" value="${item.buyPrice || 0}">
+                </td>
+                <td><div class="mx-auto" style="width:fit-content;">${perfHtml}</div></td>
+                <td><input type="number" class="form-control form-control-sm text-center mx-auto wl-qty fw-bold border-success" style="width:70px;" value="${item.qty || 10}"></td>
+                <td><button class="btn btn-sm btn-danger" onclick="removeFromWatchlist('${item.code}')"><i class="fas fa-trash"></i></button></td>
+            </tr>`;
+        });
+        new bootstrap.Modal(document.getElementById('watchlistModal')).show();
+    }
+
+    function toggleAllWatchlist(master) { document.querySelectorAll('.wl-check').forEach(chk => chk.checked = master.checked); }
+    
+    function removeFromWatchlist(code) { 
+        watchlist = watchlist.filter(item => item.code !== code); 
+        localStorage.setItem('pagla_watchlist', JSON.stringify(watchlist)); 
+        showWatchlist(); 
+        
+        // Return the row back to the Action Panel if user deletes from Watchlist
+        document.querySelectorAll('.action-row').forEach(row => {
+            if(row.querySelector('.action-code').innerText === code) {
+                row.style.opacity = "1";
+                row.style.display = ""; 
+            }
+        });
+    }
+
+    function deleteSelectedWatchlist() {
+        document.querySelectorAll('.wl-check:checked').forEach(chk => { 
+            removeFromWatchlist(chk.value); 
+        });
+    }
+
+    // 🔴 Print Logics
+    function executePrint(dataRows) {
+        let printBody = document.querySelector('#printTable tbody');
+        printBody.innerHTML = dataRows.map(d => `
+            <tr>
+                <td class="p-2">
+                    ${d.img ? `<img src="${d.img}" style="width: 100px; height: 100px; object-fit: cover; border-radius: 8px; border: 1px solid #ddd;">` : `<div style="width: 100px; height: 100px; border: 2px dashed #ccc; display:flex; align-items:center; justify-content:center; color:#999; border-radius:8px; margin: 0 auto; font-size: 12px;">No Image</div>`}
+                </td>
+                <td class="fw-bold align-middle">${d.bCode}</td>
+                <td class="fw-bold text-primary align-middle">${d.fCode}</td>
+                <td class="text-start align-middle fw-bold fs-5">${d.name}</td>
+                <td class="fw-bold text-danger align-middle fs-5">৳${d.buyPrice}</td>
+                <td class="align-middle">${d.stock}</td>
+                <td class="fw-bold text-dark align-middle" style="font-size: 26px;">${d.qty}</td>
+            </tr>
+        `).join('');
+        
+        document.getElementById('printArea').classList.remove('d-none');
+        window.print();
+        document.getElementById('printArea').classList.add('d-none');
+    }
+
+    function printBazarList() {
+        let data = [];
+        document.querySelectorAll('.variant-row').forEach(row => {
+            let checkbox = row.querySelector('.bazar-check');
+            let input = row.querySelector('.bazar-input');
+            if(checkbox.checked && input.value > 0) {
+                data.push({ 
+                    img: row.querySelector('.hidden-image-url').value,
+                    bCode: row.querySelector('.hidden-base-code').value, 
+                    fCode: row.querySelector('.hidden-full-code').value, 
+                    name: row.querySelector('.hidden-full-name').value, 
+                    buyPrice: row.querySelector('.hidden-buy-price').value,
+                    stock: row.querySelector('.variant-stock').innerText, 
+                    qty: input.value 
+                });
+            }
+        });
+        if(data.length === 0) return alert("❌ প্রিন্ট করার জন্য বক্সে টিক দিয়ে Quantity বসাননি!");
+        executePrint(data);
+    }
+
+    function printActionList() {
+        let data = [];
+        document.querySelectorAll('.action-row').forEach(row => {
+            if(row.style.display !== 'none' && row.querySelector('.action-check').checked) {
+                let code = row.querySelector('.action-code').innerText;
+                let imgTag = row.querySelector('.table-thumb');
+                
+                data.push({ 
+                    img: imgTag ? imgTag.getAttribute('src') : "",
+                    bCode: code.split('-')[0], 
+                    fCode: code, 
+                    name: row.querySelector('.action-name').innerText, 
+                    buyPrice: row.querySelector('.hidden-action-buy-price').value,
+                    stock: row.querySelector('.action-stock').innerText, 
+                    qty: row.querySelector('.action-qty').value 
+                });
+            }
+        });
+        if(data.length === 0) return alert("প্রিন্ট করার জন্য বামপাশে টিক দিন!");
+        executePrint(data);
+    }
+
+    function printWatchlist() {
+        let data = [];
+        document.querySelectorAll('#watchlistContainer tr').forEach(row => {
+            if(row.querySelector('.wl-check') && row.querySelector('.wl-check').checked) {
+                let code = row.querySelector('.wl-code').innerText;
+                let imgTag = row.querySelector('.table-thumb');
+                
+                data.push({ 
+                    img: imgTag ? imgTag.getAttribute('src') : "",
+                    bCode: code.split('-')[0], 
+                    fCode: code, 
+                    name: row.querySelector('.wl-name').innerText, 
+                    buyPrice: row.querySelector('.wl-buy-price').value,
+                    stock: "Watchlist", 
+                    qty: row.querySelector('.wl-qty').value 
+                });
+            }
+        });
+        if(data.length === 0) return alert("প্রিন্ট করার জন্য বক্সে টিক দিন!");
+        executePrint(data);
+    }
+
+    // 🔴 Combo Adder
+    let compCount = 2;
+    function addComp() {
+        compCount++;
+        document.getElementById('comp-container').insertAdjacentHTML('beforeend', `<div class="input-group mb-2 comp-row"><span class="input-group-text bg-light fw-bold">Item ${compCount}</span><input list="no_variant_list" name="comp_code[]" class="form-control border-primary fw-bold" placeholder="Code (No Color/Size)" required autocomplete="off"><input type="number" name="comp_qty[]" class="form-control text-center" value="1" style="max-width: 60px;"><button type="button" class="btn btn-danger" onclick="this.closest('.comp-row').remove()"><i class="fas fa-times"></i></button></div>`);
+    }
+    // 🔴 Delete Combo Logic
+    function deleteCombo(comboCode) {
+        if(confirm('আপনি কি নিশ্চিত যে এই কম্বোটি ডিলিট করতে চান?')) {
+            let formData = new FormData();
+            formData.append('action', 'delete_combo');
+            formData.append('combo_code', comboCode);
+            
+            fetch('/combos', {
+                method: 'POST',
+                body: formData
+            }).then(response => {
+                // সাকসেসফুল হলে পেজ অটো-রিলোড হবে এবং কম্বো মুছে যাবে
+                window.location.reload();
+            }).catch(error => {
+                alert("Error deleting combo!");
+            });
+        }
+    }
+</script>
+{% endblock %}

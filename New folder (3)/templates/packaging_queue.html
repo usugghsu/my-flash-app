@@ -1,0 +1,443 @@
+{% extends 'base.html' %}
+{% block content %}
+<style>
+.pkg-header { background: linear-gradient(135deg, #e67e22, #d35400); color: white; border-radius: 14px; padding: 20px 28px; margin-bottom: 24px; }
+
+.order-card { background: #fff; border: 2px solid #e9ecef; border-radius: 12px; padding: 16px; margin-bottom: 10px; transition: 0.2s; cursor: pointer; }
+.order-card:hover { border-color: #e67e22; box-shadow: 0 4px 16px rgba(230,126,34,0.12); }
+.order-card.selected { border-color: #e67e22 !important; background: #fff8f3 !important; }
+.order-card.already-printed { border-left: 5px solid #27ae60; background: #f0fff4; }
+.pkg-checkbox { width: 20px; height: 20px; accent-color: #e67e22; cursor: pointer; flex-shrink: 0; }
+
+.inv-pill { display: inline-block; background: #1a2a6c; color: #fff; font-size: 18px; font-weight: 900; padding: 3px 14px; border-radius: 8px; letter-spacing: 0.5px; }
+
+.product-thumb       { width: 72px; height: 72px; object-fit: cover; border-radius: 10px; border: 1.5px solid #dee2e6; flex-shrink: 0; }
+.product-thumb-empty { width: 72px; height: 72px; background: #f0f0f0; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 28px; flex-shrink: 0; }
+.product-chip { display: flex; align-items: center; gap: 9px; background: #fff; border: 1.5px solid #dee2e6; border-radius: 10px; padding: 7px 10px; min-width: 160px; max-width: 220px; position: relative; }
+.product-chip.has-image { border-color: #b2dfdb; }
+.product-chip-name   { font-size: 13px; font-weight: 800; color: #222; line-height: 1.25; }
+.product-chip-detail { font-size: 11px; color: #888; margin-top: 2px; }
+.product-chip-qty    { position: absolute; top: -9px; right: -9px; background: #e67e22; color: white; border-radius: 50%; width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 900; border: 2px solid white; }
+
+.printed-badge { background: #d4edda; color: #155724; border-radius: 6px; padding: 3px 10px; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; gap: 4px; }
+.section-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+.section-toggle { background: none; border: 1.5px solid #ccc; border-radius: 8px; padding: 4px 12px; font-size: 13px; font-weight: 700; cursor: pointer; color: #555; }
+.section-toggle:hover { background: #f5f5f5; }
+.printed-section-block { background: #f0fff4; border: 1.5px dashed #27ae60; border-radius: 12px; padding: 14px; margin-bottom: 12px; }
+.batch-card { background: #f8f9fa; border: 1px solid #dee2e6; border-left: 5px solid #27ae60; border-radius: 12px; padding: 16px; margin-bottom: 14px; }
+.printed-by-pill { display: inline-flex; align-items: center; gap: 5px; background: #e8f4fd; color: #004085; border-radius: 6px; padding: 3px 10px; font-size: 12px; font-weight: 700; }
+.print-type-pill { display: inline-flex; align-items: center; gap: 4px; border-radius: 6px; padding: 3px 10px; font-size: 11px; font-weight: 800; }
+.print-type-label   { background: #fff3cd; color: #856404; }
+.print-type-preview { background: #d1ecf1; color: #0c5460; }
+.search-bar { background: white; border: 1.5px solid #dee2e6; border-radius: 10px; padding: 10px 16px; margin-bottom: 16px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.search-bar input  { border: 1px solid #ccc; border-radius: 8px; padding: 7px 12px; font-size: 14px; font-weight: 600; flex: 1; min-width: 180px; }
+.search-bar input:focus { outline: none; border-color: #e67e22; box-shadow: 0 0 0 3px rgba(230,126,34,0.15); }
+#bulkActionBar { position: fixed; bottom: 0; left: 0; right: 0; z-index: 999; background: #1a1a1a; color: white; padding: 14px 24px; display: none; align-items: center; justify-content: space-between; box-shadow: 0 -4px 20px rgba(0,0,0,0.3); }
+.scanner-box { background: linear-gradient(135deg, #1a2a6c, #b21f1f, #fdbb2d); border-radius: 14px; padding: 25px; text-align: center; box-shadow: 0 5px 15px rgba(0,0,0,0.2); margin-bottom: 24px; }
+.scanner-input { max-width: 400px; margin: 0 auto; font-size: 24px; font-weight: 900; text-align: center; border-radius: 10px; border: 3px solid #fff; }
+.scanner-input:focus { box-shadow: 0 0 15px rgba(255,255,255,0.5); outline: none; }
+.btn-loading { opacity: 0.7; pointer-events: none; }
+</style>
+
+<div class="container-fluid mt-2 mb-5 pb-5">
+
+    <div class="pkg-header d-flex justify-content-between align-items-center flex-wrap gap-3">
+        <div>
+            <h4 class="fw-bold m-0"><i class="fas fa-boxes me-2"></i>Packaging Queue</h4>
+            <small class="opacity-80">Pending order প্যাক করুন এবং প্রিন্ট করুন</small>
+        </div>
+        <div class="d-flex gap-2">
+            <a href="/printed_history" class="btn btn-dark fw-bold px-4">
+                <i class="fas fa-history me-2"></i>Printed History
+            </a>
+            <a href="/delivery_queue" class="btn btn-light fw-bold px-4">
+                <i class="fas fa-arrow-left me-2"></i>Delivery Queue
+            </a>
+        </div>
+    </div>
+
+    
+
+    <div class="search-bar">
+        <i class="fas fa-search text-muted"></i>
+        <input type="text" id="liveSearch" placeholder="Invoice / Customer / Mobile দিয়ে খুঁজুন..."
+               value="{{ search_q or '' }}" oninput="liveFilter(this.value)">
+        {% if search_q %}
+        <a href="/packaging_queue" style="background:#6c757d;color:white;border:none;border-radius:8px;padding:7px 14px;font-weight:700;text-decoration:none;">✕ Clear</a>
+        {% endif %}
+    </div>
+
+    <div class="section-head">
+        <h5 class="m-0">
+            📦 New Orders
+            <span class="badge bg-danger ms-2">{{ pending|length }}</span>
+        </h5>
+        {% if pending %}
+        <button class="section-toggle" onclick="toggleSelectAll('new')">
+            <i class="fas fa-check-square me-1"></i> সব Select
+        </button>
+        {% endif %}
+    </div>
+
+    {% if pending %}
+    <div id="pendingList">
+        {% for order in pending %}
+        <div class="order-card"
+             id="card-{{ order.invoice_no }}"
+             data-search="{{ order.invoice_no|lower }} {{ order.customer_name|lower }} {{ order.mobile|lower }}"
+             onclick="toggleCard('{{ order.invoice_no }}')">
+            <div class="d-flex align-items-start gap-3">
+                <input type="checkbox" class="pkg-checkbox mt-1 chk-new" id="chk-{{ order.invoice_no }}"
+                    value="{{ order.invoice_no }}" onchange="updateBar()" onclick="event.stopPropagation()">
+                <div class="flex-grow-1">
+                    <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+                        <div class="d-flex align-items-center gap-2 flex-wrap">
+                            <span class="inv-pill">#{{ order.invoice_no }}</span>
+                            <span class="fw-bold text-dark fs-6">{{ order.customer_name }}</span>
+                            <span class="text-muted"><i class="fas fa-phone-alt fa-sm"></i> {{ order.mobile }}</span>
+                            {% if order.district %}<span class="text-muted" style="font-size:12px;">📍{{ order.district }}{% if order.thana %}, {{ order.thana }}{% endif %}</span>{% endif %}
+                        </div>
+                        <div class="text-end">
+                            <div class="fw-bold text-success fs-5">৳{{ order.net_payable }}</div>
+                            {% if order.courier_name %}<div style="font-size:12px;color:#555;">🚚 {{ order.courier_name }}</div>{% endif %}
+                        </div>
+                    </div>
+                    <div class="d-flex gap-2 mt-3 flex-wrap">
+                        {% for item in order.order_items %}
+                        <div class="product-chip {% if item.image_url %}has-image{% endif %}">
+                            {% if item.image_url %}<img src="{{ item.image_url }}" class="product-thumb" alt="">
+                            {% else %}<div class="product-thumb-empty">📦</div>{% endif %}
+                            <div>
+                                <div class="product-chip-name">{{ item.item_name[:24] }}</div>
+                                <div class="product-chip-detail">
+                                    {% if item.color %}{{ item.color }}{% endif %}
+                                    {% if item.color and item.size %} · {% endif %}
+                                    {% if item.size %}{{ item.size }}{% endif %}
+                                    {% if not item.color and not item.size %}<span style="color:#bbb;">No variant</span>{% endif %}
+                                </div>
+                            </div>
+                            <span class="product-chip-qty">{{ item.qty }}</span>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="text-center py-4 bg-white rounded-4 shadow-sm border mb-4">
+        <div style="font-size:52px;">✅</div>
+        <div class="fw-bold text-muted mt-2 fs-5">
+            {% if search_q %}কোনো result নেই "{{ search_q }}"{% else %}সব নতুন orders প্যাক হয়ে গেছে!{% endif %}
+        </div>
+    </div>
+    {% endif %}
+
+    {% if pending_printed %}
+    <div class="printed-section-block">
+        <div class="section-head mb-3">
+            <h5 class="m-0 text-success">
+                🔄 Already Printed
+                <span class="badge" style="background:#27ae60;">{{ pending_printed|length }}</span>
+                <small class="text-muted fw-normal ms-2" style="font-size:12px;">— আগেই print হয়েছে, তবুও queue-তে আছে</small>
+            </h5>
+            <div class="d-flex gap-2">
+                <button class="section-toggle" onclick="toggleSelectAll('printed')">সব Select</button>
+                <button class="section-toggle" onclick="togglePrintedSection()" id="printedToggleBtn">▲ Collapse</button>
+            </div>
+        </div>
+        <div id="printedBody">
+            {% for order in pending_printed %}
+            <div class="order-card already-printed"
+                 id="card-{{ order.invoice_no }}"
+                 data-search="{{ order.invoice_no|lower }} {{ order.customer_name|lower }} {{ order.mobile|lower }}"
+                 onclick="toggleCard('{{ order.invoice_no }}')">
+                <div class="d-flex align-items-start gap-3">
+                    <input type="checkbox" class="pkg-checkbox mt-1 chk-printed" id="chk-{{ order.invoice_no }}"
+                        value="{{ order.invoice_no }}" onchange="updateBar()" onclick="event.stopPropagation()">
+                    <div class="flex-grow-1">
+                        <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+                            <div class="d-flex align-items-center gap-2 flex-wrap">
+                                <span class="inv-pill">#{{ order.invoice_no }}</span>
+                                <span class="fw-bold text-dark fs-6">{{ order.customer_name }}</span>
+                                <span class="text-muted"><i class="fas fa-phone-alt fa-sm"></i> {{ order.mobile }}</span>
+                                {% if order.district %}<span class="text-muted" style="font-size:12px;">📍{{ order.district }}{% if order.thana %}, {{ order.thana }}{% endif %}</span>{% endif %}
+                                <span class="printed-badge"><i class="fas fa-check-circle"></i> Printed ({{ order.label_printed }}x)</span>
+                            </div>
+                            <div class="text-end">
+                                <div class="fw-bold text-success fs-5">৳{{ order.net_payable }}</div>
+                                {% if order.courier_name %}<div style="font-size:12px;color:#555;">🚚 {{ order.courier_name }}</div>{% endif %}
+                            </div>
+                        </div>
+                        <div class="d-flex gap-2 mt-3 flex-wrap">
+                            {% for item in order.order_items %}
+                            <div class="product-chip {% if item.image_url %}has-image{% endif %}">
+                                {% if item.image_url %}<img src="{{ item.image_url }}" class="product-thumb" alt="">
+                                {% else %}<div class="product-thumb-empty">📦</div>{% endif %}
+                                <div>
+                                    <div class="product-chip-name">{{ item.item_name[:24] }}</div>
+                                    <div class="product-chip-detail">
+                                        {% if item.color %}{{ item.color }}{% endif %}
+                                        {% if item.color and item.size %} · {% endif %}
+                                        {% if item.size %}{{ item.size }}{% endif %}
+                                    </div>
+                                </div>
+                                <span class="product-chip-qty">{{ item.qty }}</span>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    <hr class="my-4">
+
+    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+        <h5 class="fw-bold m-0"><i class="fas fa-history text-secondary me-2"></i>Printed History</h5>
+        <form method="GET" class="d-flex gap-2 align-items-center">
+            {% if search_q %}<input type="hidden" name="q" value="{{ search_q }}">{% endif %}
+            <input type="date" name="date" class="form-control form-control-sm fw-bold border-dark"
+                   value="{{ today }}" style="max-width:160px;">
+            <button type="submit" class="btn btn-dark btn-sm fw-bold">🔍 Filter</button>
+        </form>
+    </div>
+
+    <style>
+    .custom-batch-card {
+        background: #fff;
+        border: 1px solid #cbd5e1;
+        border-left: 5px solid #3b82f6;
+        border-radius: 12px;
+        padding: 18px 22px;
+        margin-bottom: 16px;
+        box-shadow: 0 2px 6px rgba(0,0,0,0.03);
+        transition: all 0.2s ease;
+    }
+    .custom-batch-card:hover {
+        box-shadow: 0 6px 16px rgba(59,130,246,0.08);
+        border-color: #94a3b8;
+    }
+    .batch-title { font-size: 18px; font-weight: 800; color: #1e293b; }
+    .print-badge-count {
+        background: #fef3c7;
+        color: #b45309;
+        font-weight: 800;
+        font-size: 12px;
+        padding: 4px 10px;
+        border-radius: 6px;
+        border: 1px solid #fde68a;
+    }
+    .print-badge-new {
+        background: #dcfce7;
+        color: #15803d;
+        font-weight: 800;
+        font-size: 12px;
+        padding: 4px 10px;
+        border-radius: 6px;
+    }
+    .inv-mini-tag {
+        background: #f8fafc;
+        color: #334155;
+        border: 1px solid #e2e8f0;
+        font-size: 12px;
+        font-weight: 700;
+        padding: 3px 8px;
+        border-radius: 6px;
+        display: inline-block;
+    }
+    </style>
+
+    {% if printed_batches %}
+        {% for pb in printed_batches %}
+        <div class="custom-batch-card" id="batch-{{ pb.id }}">
+            <div class="d-flex justify-content-between align-items-start flex-wrap gap-3">
+                <div style="flex: 1;">
+                    <div class="d-flex align-items-center gap-2 flex-wrap mb-2">
+                        <span class="batch-title">
+                            <i class="fas fa-layer-group text-primary me-2"></i>Batch #{{ pb.id }}
+                        </span>
+                        <span class="badge bg-dark px-2 py-1 fs-6">{{ pb.total_orders }} টি Order</span>
+                        
+                        {% if pb.print_type == 'label' %}
+                            <span class="badge bg-warning text-dark fw-bold px-2 py-1">🏷️ Label Print</span>
+                        {% else %}
+                            <span class="badge bg-info text-dark fw-bold px-2 py-1">📋 Checklist Batch</span>
+                        {% endif %}
+
+                        {% if pb.checklist_printed and pb.checklist_printed > 0 %}
+                            <span class="print-badge-count">
+                                <i class="fas fa-print me-1"></i> Printed ({{ pb.checklist_printed }}x)
+                            </span>
+                        {% else %}
+                            <span class="print-badge-new">
+                                <i class="fas fa-star me-1"></i> New Print
+                            </span>
+                        {% endif %}
+                    </div>
+
+                    <div class="d-flex align-items-center gap-3 flex-wrap text-muted mb-3" style="font-size: 13px;">
+                        {% if pb.created_by %}
+                        <span class="bg-light px-2 py-1 rounded border text-dark fw-semibold" style="font-size: 12px;">
+                            <i class="fas fa-user-edit text-secondary me-1"></i> Printed by: <span class="text-primary">{{ pb.created_by }}</span>
+                        </span>
+                        {% endif %}
+                        {% if pb.created_at %}
+                        <span><i class="fas fa-clock me-1"></i> {{ pb.created_at[:16] }}</span>
+                        {% endif %}
+                    </div>
+
+                    <div style="font-size:12px; color:#777; font-weight:600; margin-bottom:5px;">ইনভয়েস সমূহ:</div>
+                    <div class="d-flex flex-wrap gap-1">
+                        {% for inv in pb.invoice_nos.split(',') %}
+                        <span class="inv-mini-tag">#{{ inv }}</span>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <div class="text-end mt-1">
+                    <a href="/packaging_checklist/{{ pb.id }}" target="_blank"
+                       class="btn btn-primary fw-bold px-4 py-2 d-flex align-items-center gap-2 shadow-sm" style="border-radius: 8px;">
+                        <i class="fas fa-print"></i> 
+                        <span>View Checklist</span>
+                    </a>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    {% else %}
+        <div class="alert alert-light text-center fw-bold border rounded-4 py-4 text-muted">
+            <i class="fas fa-box-open fa-2x mb-2 d-block text-secondary"></i>
+            আজকে এখনও কোনো ব্যাচ প্রিন্ট করা হয়নি।
+        </div>
+    {% endif %}
+
+</div>
+
+<div id="bulkActionBar">
+    <div class="fw-bold fs-5">
+        <i class="fas fa-box me-2"></i>
+        <span id="selectedCount" class="text-warning">0</span> টি order select করা হয়েছে
+    </div>
+    <div class="d-flex gap-3 flex-wrap">
+        <button class="btn btn-outline-light" onclick="clearAll()"><i class="fas fa-times me-1"></i>Clear</button>
+        <button id="btnChecklist" class="btn btn-info fw-bold text-dark px-4" onclick="goChecklist()">
+            <i class="fas fa-print me-2"></i>Checklist Print (Batch)
+        </button>
+        <button id="btnLabel" class="btn btn-warning fw-bold px-4" onclick="goLabelPrint()">
+            <i class="fas fa-tags me-2"></i>Label Print (Sticker)
+        </button>
+    </div>
+</div>
+
+<script>
+function toggleCard(inv) {
+    const chk = document.getElementById('chk-' + inv);
+    if (chk) { chk.checked = !chk.checked; updateBar(); }
+}
+function updateBar() {
+    const checked = document.querySelectorAll('.pkg-checkbox:checked');
+    document.getElementById('selectedCount').textContent = checked.length;
+    document.querySelectorAll('.pkg-checkbox').forEach(cb => {
+        const card = document.getElementById('card-' + cb.value);
+        if (card) card.classList.toggle('selected', cb.checked);
+    });
+    document.getElementById('bulkActionBar').style.display = checked.length > 0 ? 'flex' : 'none';
+}
+function toggleSelectAll(group) {
+    const cls = group === 'new' ? '.chk-new' : '.chk-printed';
+    const boxes = document.querySelectorAll(cls);
+    const allChecked = Array.from(boxes).every(b => b.checked);
+    boxes.forEach(b => { if (b.closest('.order-card').style.display !== 'none') b.checked = !allChecked; });
+    updateBar();
+}
+function clearAll() {
+    document.querySelectorAll('.pkg-checkbox').forEach(cb => cb.checked = false);
+    updateBar();
+}
+function getSelected() {
+    return Array.from(document.querySelectorAll('.pkg-checkbox:checked')).map(cb => cb.value);
+}
+function togglePrintedSection() {
+    const body = document.getElementById('printedBody');
+    const btn  = document.getElementById('printedToggleBtn');
+    if (!body) return;
+    if (body.style.display === 'none') { body.style.display = ''; btn.textContent = '▲ Collapse'; }
+    else { body.style.display = 'none'; btn.textContent = '▼ Expand (' + body.querySelectorAll('.order-card').length + ')'; }
+}
+function liveFilter(q) {
+    q = q.trim().toLowerCase();
+    document.querySelectorAll('.order-card').forEach(card => {
+        const hay = card.getAttribute('data-search') || '';
+        card.style.display = (!q || hay.includes(q)) ? '' : 'none';
+    });
+}
+function goChecklist() {
+    const invs = getSelected(); 
+    if (!invs.length) return;
+    
+    const btn = document.getElementById('btnChecklist');
+    btn.classList.add('btn-loading'); 
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Batch তৈরি হচ্ছে...';
+    
+    fetch('/api/packaging/mark_printed', { 
+        method: 'POST', 
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ invoices: invs, type: 'checklist', print_mode: 'checklist' }) 
+    })
+    .then(r => r.json())
+    .then(data => {
+        if (data.batch_id) {
+            window.open('/packaging_checklist/' + data.batch_id, '_blank');
+        } else {
+            window.open('/packaging_preview?invoices=' + invs.join(','), '_blank');
+        }
+        setTimeout(() => location.reload(), 1500);
+    })
+    .catch(() => {
+        btn.classList.remove('btn-loading'); 
+        btn.innerHTML = '<i class="fas fa-print me-2"></i>Checklist Print (Batch)';
+        alert('❌ Error! আবার চেষ্টা করুন।');
+    });
+}
+function goLabelPrint() {
+    const invs = getSelected(); if (!invs.length) return;
+    const btn = document.getElementById('btnLabel');
+    btn.classList.add('btn-loading'); btn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Processing...';
+    fetch('/api/packaging/mark_printed', { method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ invoices: invs, type: 'checklist', print_mode: 'label' }) })
+    .then(r => r.json()).then(() => {
+        window.open('/packaging_label_print?invoices=' + invs.join(','), '_blank');
+        setTimeout(() => location.reload(), 1500);
+    }).catch(() => {
+        btn.classList.remove('btn-loading'); btn.innerHTML = '<i class="fas fa-tags me-2"></i>Label Print (Sticker)';
+        alert('❌ Error! Try again.');
+    });
+}
+function handleScan(e) {
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    let inv = document.getElementById('scanInput').value.trim();
+    if (!inv) return;
+    document.getElementById('scanInput').value = '';
+    document.getElementById('scanResult').innerHTML = '<i class="fas fa-spinner fa-spin text-warning"></i> Verifying...';
+    fetch('/api/packaging/verify_shipped', { method:'POST', headers:{'Content-Type':'application/json'},
+        body: JSON.stringify({ invoice_no: inv }) })
+    .then(res => res.json()).then(data => {
+        if (data.status === 'success') {
+            document.getElementById('scanResult').innerHTML =
+                `<span style="background:rgba(255,255,255,0.9);color:#27ae60;padding:5px 15px;border-radius:8px;">✅ ${data.message}</span>`;
+            let card = document.getElementById('card-' + inv);
+            if (card) { card.style.transition='0.5s'; card.style.opacity='0'; setTimeout(() => card.remove(), 500); }
+        } else {
+            document.getElementById('scanResult').innerHTML =
+                `<span style="background:rgba(255,0,0,0.8);color:#fff;padding:5px 15px;border-radius:8px;">❌ ${data.message}</span>`;
+        }
+    });
+}
+</script>
+{% endblock %}

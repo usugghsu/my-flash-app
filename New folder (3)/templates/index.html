@@ -1,0 +1,162 @@
+{% extends 'base.html' %}
+
+{% block head %}
+<style>
+    /* ড্যাশবোর্ডের কার্ডগুলোর সিএসএস */
+    .stat-card { border: none; border-radius: 15px; box-shadow: 0 4px 10px rgba(0,0,0,0.08); color: white; padding: 25px; transition: transform 0.2s; cursor: pointer; position: relative; overflow: hidden;}
+    .stat-card:hover { transform: translateY(-5px); }
+    .bg-blue { background: linear-gradient(45deg, #4e73df, #224abe); }
+    .bg-green { background: linear-gradient(45deg, #1cc88a, #0f8b5d); }
+    .bg-orange { background: linear-gradient(45deg, #f6c23e, #dda20a); }
+    .bg-red { background: linear-gradient(45deg, #e74a3b, #be2617); }
+    .stat-card h3 { font-size: 32px; font-weight: 800; margin-bottom: 0; }
+    .stat-card p { font-size: 15px; margin-bottom: 5px; opacity: 0.9; }
+    .stat-icon { font-size: 50px; opacity: 0.2; position: absolute; right: 15px; top: 15px; }
+    
+    .action-card { border: none; border-radius: 12px; transition: 0.3s; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,0.05); height: 100%;}
+    .action-card:hover { transform: scale(1.03); box-shadow: 0 8px 20px rgba(0,0,0,0.1); }
+    .icon-box { width: 60px; height: 60px; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 15px; }
+    
+    /* 🔴 NEW: Anomaly Alert Styles */
+    .anomaly-alert { border-left: 4px solid #ff6b6b; background-color: #fff5f5; padding: 12px 15px; border-radius: 6px; margin-bottom: 10px; }
+    .anomaly-alert.high { border-left-color: #e74a3b; background-color: #fbe9e7; }
+    .anomaly-alert.medium { border-left-color: #ff9f43; background-color: #fff8e1; }
+    .anomaly-alert.low { border-left-color: #0099ff; background-color: #e3f2fd; }
+    .anomaly-alert-close { cursor: pointer; float: right; font-weight: bold; color: #999; }
+</style>
+{% endblock %}
+
+{% block content %}
+    <!-- 🔴 NEW: Anomaly Alerts Section -->
+    <div id="anomalyContainer"></div>
+
+    <div class="row g-4 mb-5">
+        <div class="col-md-3">
+            <div class="stat-card bg-blue" onclick="window.location.href='/delivery_history'">
+                <i class="fas fa-shopping-cart stat-icon"></i>
+                <p>Total Sales Today</p>
+                <h3>&#2547; {{ today_sales }}</h3>
+            </div>
+        </div>
+        
+        <div class="col-md-3">
+            <div class="stat-card bg-green" onclick="{% if session.get('role') == 'superadmin' %}window.location.href='/financial_report'{% else %}alert('Please ask ADMIN to view the financial profit.');{% endif %}">
+                <i class="fas fa-chart-line stat-icon"></i>
+                <p>This Month Profit</p>
+                <h3>
+                    {% if session.get("role") == 'superadmin' %}
+                        &#2547; {{ month_profit }}
+                    {% else %}
+                        <i class="fas fa-lock" style="font-size: 20px;"></i> <span style="font-size: 24px; opacity: 0.9;">Locked (0)</span>
+                    {% endif %}
+                </h3>
+            </div>
+        </div>
+
+        <div class="col-md-3">
+            <div class="stat-card bg-orange" onclick="window.location.href='/delivery_queue'">
+                <i class="fas fa-box-open stat-icon"></i>
+                <p>Pending Delivery</p>
+                <h3>{{ pending_delivery }} Parcels</h3>
+            </div>
+        </div>
+        
+        <div class="col-md-3">
+            <div class="stat-card bg-red" onclick="window.location.href='/due_collection'">
+                <i class="fas fa-exclamation-triangle stat-icon"></i>
+                <p>Total Customer Due</p>
+                <h3>&#2547; {{ total_due }}</h3>
+            </div>
+        </div>
+    </div>
+
+    <h4 class="mb-3" style="font-weight: 800; color: #444;">Quick Actions</h4>
+    <div class="row g-4">
+        <div class="col-md-4">
+            <div class="card action-card text-center p-4" onclick="window.location.href='/invoice'">
+                <div class="icon-box" style="background:#e8f0fe;"><i class="fas fa-plus text-primary" style="font-size:24px;"></i></div>
+                <h5 class="fw-bold text-dark">Create New Invoice</h5>
+                <p class="text-muted small mb-0">Generate a new bill for a customer</p>
+            </div>
+        </div>
+        
+        <div class="col-md-4">
+            <div class="card action-card text-center p-4" onclick="window.location.href='/purchase'">
+                <div class="icon-box" style="background:#e6f4ea;"><i class="fas fa-box text-success" style="font-size:24px;"></i></div>
+                <h5 class="fw-bold text-dark">Add Purchase</h5>
+                <p class="text-muted small mb-0">Entry new stock from supplier</p>
+            </div>
+        </div>
+        
+        <div class="col-md-4">
+            <div class="card action-card text-center p-4" onclick="window.location.href='/delivery_queue'">
+                <div class="icon-box" style="background:#fef5e5;"><i class="fas fa-motorcycle text-warning" style="font-size:24px;"></i></div>
+                <h5 class="fw-bold text-dark">Update Courier</h5>
+                <p class="text-muted small mb-0">Add tracking IDs for shipped orders</p>
+            </div>
+        </div>
+        
+        {% if session.get("role") == 'superadmin' %}
+        <div class="col-md-4">
+            <div class="card action-card text-center p-4" onclick="window.location.href='/expenses'">
+                <div class="icon-box" style="background:#fce8e6;"><i class="fas fa-money-bill-wave text-danger" style="font-size:24px;"></i></div>
+                <h5 class="fw-bold text-dark">Expense Entry</h5>
+                <p class="text-muted small mb-0">Record daily office expenses</p>
+            </div>
+        </div>
+        {% endif %}
+
+        <div class="col-md-4">
+            <div class="card action-card text-center p-4" onclick="window.location.href='/stock'">
+                <div class="icon-box" style="background:#e4f7fb;"><i class="fas fa-warehouse text-info" style="font-size:24px;"></i></div>
+                <h5 class="fw-bold text-dark">Product Stock</h5>
+                <p class="text-muted small mb-0">Check live inventory & prices</p>
+            </div>
+        </div>
+        
+        {% if session.get("role") == 'superadmin' %}
+        <div class="col-md-4">
+            <div class="card action-card text-center p-4" onclick="window.location.href='/financial_report'">
+                <div class="icon-box" style="background:#f3f3f3;"><i class="fas fa-file-contract text-secondary" style="font-size:24px;"></i></div>
+                <h5 class="fw-bold text-dark">Financial Report</h5>
+                <p class="text-muted small mb-0">View profit, loss & balance</p>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- 🔴 NEW: Load Anomalies Script -->
+    <script>
+        // Load and display anomalies
+        fetch('/api/anomalies?limit=5')
+            .then(r => r.json())
+            .then(data => {
+                const container = document.getElementById('anomalyContainer');
+                if (data.alerts && data.alerts.length > 0) {
+                    let html = '<div class="card mb-4" style="border-top: 3px solid #e74a3b;"><div class="card-header bg-light"><h5 class="mb-0">⚠️ Active Alerts (' + data.alerts.length + ')</h5></div><div class="card-body">';
+                    data.alerts.forEach(alert => {
+                        html += `<div class="anomaly-alert ${alert.severity}">
+                            <strong>${alert.alert_type.toUpperCase()}</strong> - ${alert.description}
+                            <div style="font-size: 11px; color: #666; margin-top: 5px;">${alert.date}</div>
+                            <span class="anomaly-alert-close" onclick="resolveAnomaly(${alert.id})">✕</span>
+                        </div>`;
+                    });
+                    html += '</div></div>';
+                    container.innerHTML = html;
+                }
+            })
+            .catch(e => console.log('Anomaly load error:', e));
+        
+        function resolveAnomaly(alertId) {
+            fetch(`/api/anomalies/resolve/${alertId}`, { method: 'POST' })
+                .then(r => r.json())
+                .then(data => {
+                    if (data.status === 'ok') {
+                        alert('Alert marked as resolved!');
+                        location.reload();
+                    }
+                })
+                .catch(e => console.log('Resolve error:', e));
+        }
+    </script>
+{% endblock %}

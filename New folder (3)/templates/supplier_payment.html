@@ -1,0 +1,154 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="container-fluid mt-2 mb-5">
+    
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h3 class="fw-bold text-dark m-0"><i class="fas fa-hand-holding-usd text-danger me-2"></i>Supplier Due Payment</h3>
+        <button class="btn btn-danger fw-bold px-4" onclick="window.location.href='/party'"><i class="fas fa-address-book me-2"></i>Party Ledger</button>
+    </div>
+
+    <div class="card border-0 shadow-sm rounded-4 mb-5 border-start border-4 border-danger">
+        <div class="card-body p-4">
+            <form action="/supplier_payment" method="POST" id="paymentForm">
+                
+                <div class="row g-3 align-items-end mb-4">
+                    <div class="col-md-5">
+                        <label class="small fw-bold text-primary mb-1"><i class="fas fa-search me-1"></i>Search Party Name</label>
+                        <input class="form-control border-primary fw-bold" list="partyList" id="partySelect" name="party_name" placeholder="Type name (e.g. Ari...)" onchange="fetchDueInvoices(this.value)" required>
+                        <datalist id="partyList">
+                            {% for p in parties %}
+                            <option value="{{ p.party_name }}">
+                            {% endfor %}
+                        </datalist>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="small fw-bold text-muted mb-1">Pay From Wallet</label>
+                        <select name="wallet_used" class="form-select fw-bold border-dark">
+                            {% for w in wallets %}<option value="{{ w.name }}">{{ w.name }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <button type="submit" class="btn btn-success w-100 fw-bold" id="payBtn" disabled><i class="fas fa-check-circle me-2"></i>Submit Payment</button>
+                    </div>
+                </div>
+
+                <h6 class="fw-bold text-danger border-bottom pb-2 mb-3"><i class="fas fa-file-invoice me-2"></i>Pending Invoices to Pay</h6>
+                <div class="table-responsive">
+                    <table class="table table-bordered align-middle">
+                        <thead class="bg-light text-dark small text-uppercase">
+                            <tr>
+                                <th>Date</th>
+                                <th>Memo / Invoice No</th>
+                                <th class="text-end">Total Bill</th>
+                                <th class="text-end text-success">Paid Before</th>
+                                <th class="text-end text-danger">Current Due</th>
+                                <th class="text-center bg-warning bg-opacity-25" style="width: 200px;">Pay Amount (৳)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="dueInvoicesBody">
+                            <tr><td colspan="6" class="text-center text-muted py-4">Search and select a party to view pending invoices...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+            </form>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm rounded-4">
+        <div class="card-header bg-white border-bottom p-4 d-flex justify-content-between align-items-center">
+            <h5 class="fw-bold text-dark m-0"><i class="fas fa-history text-secondary me-2"></i>Supplier Payment History</h5>
+            <input type="text" id="historySearch" class="form-control w-25 border-secondary shadow-sm" placeholder="Filter by Party Name..." onkeyup="filterHistory()">
+        </div>
+        <div class="card-body p-0">
+            <table class="table table-hover align-middle mb-0" id="historyTable">
+                <thead style="background: #2c3e50; color: white;">
+                    <tr>
+                        <th class="ps-4">Date</th>
+                        <th>Party Name</th>
+                        <th>Payment Note</th>
+                        <th>Wallet Used</th>
+                        <th class="text-end pe-4">Amount Paid</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for h in history %}
+                    <tr>
+                        <td class="ps-4 text-muted fw-bold">{{ h.date.split()[0] }}</td>
+                        <td class="fw-bold text-dark">{{ h.party_name }}</td>
+                        <td><span class="badge bg-info text-dark"><i class="fas fa-file-invoice"></i> {{ h.memo_no }}</span></td>
+                        <td class="fw-bold text-secondary">{{ h.payment_method }}</td>
+                        <td class="text-end pe-4 fw-bold text-success fs-6">৳ {{ h.paid_amount | int }}</td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="5" class="text-center text-muted py-4">No payment history found.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    // 🚀 Fetch Invoices via API
+    function fetchDueInvoices(partyName) {
+        if (!partyName) return;
+        
+        let tbody = document.getElementById('dueInvoicesBody');
+        tbody.innerHTML = '<tr><td colspan="6" class="text-center py-4"><i class="fas fa-spinner fa-spin text-danger fs-3"></i></td></tr>';
+        document.getElementById('payBtn').disabled = true;
+
+        fetch('/api/get_party_dues?party_name=' + encodeURIComponent(partyName))
+        .then(response => response.json())
+        .then(data => {
+            if (data.status === 'success' && data.dues.length > 0) {
+                let rows = '';
+                data.dues.forEach(d => {
+                    rows += `
+                    <tr>
+                        <td class="fw-bold text-muted">${d.date.split()[0]}</td>
+                        <td class="fw-bold text-dark">
+                            <input type="hidden" name="pur_no[]" value="${d.pur_no}">
+                            ${d.memo_no} <br><small class="text-muted">Sys ID: ${d.pur_no}</small>
+                        </td>
+                        <td class="text-end fw-bold">৳ ${d.total_cost}</td>
+                        <td class="text-end fw-bold text-success">৳ ${d.paid_amount}</td>
+                        <td class="text-end fw-bold text-danger fs-6">৳ ${d.due_amount}</td>
+                        <td class="bg-warning bg-opacity-10">
+                            <input type="number" name="pay_amount[]" class="form-control border-danger fw-bold text-danger text-center" max="${d.due_amount}" min="0" placeholder="0" oninput="checkInput()">
+                        </td>
+                    </tr>`;
+                });
+                tbody.innerHTML = rows;
+            } else {
+                tbody.innerHTML = `<tr><td colspan="6" class="text-center text-success fw-bold py-4"><i class="fas fa-check-circle me-2"></i>No pending dues for ${partyName}!</td></tr>`;
+            }
+        });
+    }
+
+    // Enable Pay button only if an amount is entered
+    function checkInput() {
+        let inputs = document.querySelectorAll('input[name="pay_amount[]"]');
+        let isValid = false;
+        inputs.forEach(inp => {
+            if (parseFloat(inp.value) > 0) isValid = true;
+        });
+        document.getElementById('payBtn').disabled = !isValid;
+    }
+
+    // 🚀 History Filter Function
+    function filterHistory() {
+        let input = document.getElementById("historySearch").value.toUpperCase();
+        let tr = document.getElementById("historyTable").getElementsByTagName("tr");
+        for (let i = 1; i < tr.length; i++) {
+            // Filter by Party Name (2nd column)
+            let td = tr[i].getElementsByTagName("td")[1];
+            if (td) {
+                tr[i].style.display = td.innerText.toUpperCase().includes(input) ? "" : "none";
+            }
+        }
+    }
+</script>
+{% endblock %}

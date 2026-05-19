@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Software Initial Setup</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { background: #f4f7f6; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; padding: 40px 0; }
+        .setup-card { background: white; border-radius: 15px; box-shadow: 0 10px 40px rgba(0,0,0,0.1); padding: 40px; margin: auto; max-width: 950px; }
+        .form-control { border-radius: 8px; border: 1px solid #ccc; padding: 10px; }
+        .form-control:focus { border-color: #1155cc; box-shadow: none; }
+        .section-title { font-size: 17px; font-weight: 800; color: #1155cc; border-bottom: 2px solid #e8f0fe; padding-bottom: 10px; margin-bottom: 20px; margin-top: 30px; }
+        .add-btn { border: 2px dashed #1155cc; color: #1155cc; background: #f0f4ff; border-radius: 8px; font-weight: 700; transition: 0.2s; }
+        .add-btn:hover { background: #1155cc; color: white; }
+        .remove-btn { border-radius: 6px; }
+        thead th { background: #e8f0fe; color: #1155cc; font-weight: 700; font-size: 13px; }
+
+        /* Live Preview Card */
+        .preview-card { position: sticky; top: 16px; background: linear-gradient(135deg, #1155cc, #0a3d91); color: white; border-radius: 14px; padding: 20px 24px; box-shadow: 0 8px 24px rgba(17,85,204,0.35); z-index: 100; }
+        .preview-label { font-size: 11px; letter-spacing: 1px; opacity: 0.75; font-weight: 700; text-transform: uppercase; }
+        .preview-value { font-size: 22px; font-weight: 900; line-height: 1.2; }
+        .preview-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,0.15); }
+        .preview-row:last-child { border-bottom: none; }
+        .preview-nw { font-size: 28px; font-weight: 900; }
+        .preview-nw.positive { color: #1de9b6; }
+        .preview-nw.negative { color: #ff7043; }
+    </style>
+</head>
+<body>
+
+<div class="container-fluid px-3 px-md-4" style="max-width:1200px; margin:auto;">
+<div class="row g-4 align-items-start">
+
+<!-- ===== LIVE PREVIEW SIDEBAR ===== -->
+<div class="col-lg-3 d-none d-lg-block">
+    <div class="preview-card">
+        <div class="fw-bold mb-3" style="font-size:14px; letter-spacing:1px;"><i class="fas fa-chart-line me-2"></i>LIVE PREVIEW</div>
+        <div class="preview-row">
+            <div>
+                <div class="preview-label">📦 Stock Value</div>
+                <div class="preview-value" id="prev_stock">৳ 0</div>
+            </div>
+        </div>
+        <div class="preview-row">
+            <div>
+                <div class="preview-label">⚠️ Party Due</div>
+                <div class="preview-value" id="prev_due" style="color:#ffd54f;">৳ 0</div>
+            </div>
+        </div>
+        <div class="preview-row">
+            <div style="width:100%;">
+                <div class="preview-label mb-1">🏦 Estimated Net Worth</div>
+                <div class="preview-nw positive" id="prev_nw">৳ 0</div>
+                <div class="small mt-2" style="opacity:0.7; font-size:11px;">= Stock Value − Party Due</div>
+            </div>
+        </div>
+        <div class="mt-3 p-2 rounded-3 text-center" style="background:rgba(255,255,255,0.1); font-size:12px;">
+            <i class="fas fa-sync-alt me-1"></i> টাইপ করলেই আপডেট হয়
+        </div>
+    </div>
+</div>
+
+<!-- ===== MAIN FORM ===== -->
+<div class="col-lg-9">
+    <div class="setup-card">
+        <div class="text-center mb-4">
+            <h2 style="font-weight: 900; color: #333;"><i class="fas fa-rocket text-primary"></i> Software Setup</h2>
+            <p class="text-muted">আপনার ব্যবসার তথ্য দিন এবং সফটওয়্যার চালু করুন।</p>
+        </div>
+
+        <!-- Mobile Preview (small screen only) -->
+        <div class="d-lg-none mb-3 p-3 rounded-3 text-white" style="background:linear-gradient(135deg,#1155cc,#0a3d91);">
+            <div class="row text-center g-0">
+                <div class="col-4"><div style="font-size:10px;opacity:.8;">📦 Stock</div><div class="fw-bold" id="prev_stock_sm">৳0</div></div>
+                <div class="col-4"><div style="font-size:10px;opacity:.8;">⚠️ Due</div><div class="fw-bold" style="color:#ffd54f;" id="prev_due_sm">৳0</div></div>
+                <div class="col-4"><div style="font-size:10px;opacity:.8;">🏦 Net Worth</div><div class="fw-bold" id="prev_nw_sm">৳0</div></div>
+            </div>
+        </div>
+
+        <form method="POST">
+
+            <!-- ===== STEP 1: ADMIN SETUP ===== -->
+            <div class="section-title"><i class="fas fa-user-shield"></i> Step 1: Admin Account Setup</div>
+            <div class="row g-3">
+                <div class="col-md-12">
+                    <label class="fw-bold">Shop / Business Name</label>
+                    <input type="text" name="shop_name" class="form-control" required placeholder="যেমন: Pagla Gadget">
+                </div>
+                <div class="col-md-6">
+                    <label class="fw-bold">Admin Username</label>
+                    <input type="text" name="admin_username" class="form-control" required placeholder="admin" value="admin">
+                </div>
+                <div class="col-md-6">
+                    <label class="fw-bold">Admin Password</label>
+                    <input type="password" name="admin_password" class="form-control" required placeholder="শক্তিশালী পাসওয়ার্ড দিন">
+                </div>
+                <div class="col-md-6">
+                    <label class="fw-bold">Security Question</label>
+                    <select class="form-control" name="sec_q" required>
+                        <option value="">একটি প্রশ্ন বেছে নিন...</option>
+                        <option value="What is your pet's name?">What is your pet's name?</option>
+                        <option value="What is your favorite color?">What is your favorite color?</option>
+                        <option value="What is your mother's maiden name?">What is your mother's maiden name?</option>
+                        <option value="What city were you born in?">What city were you born in?</option>
+                    </select>
+                </div>
+                <div class="col-md-6">
+                    <label class="fw-bold">Security Answer</label>
+                    <input type="text" name="sec_a" class="form-control" required placeholder="আপনার উত্তর লিখুন">
+                </div>
+                <div class="col-12">
+                    <div class="alert alert-info py-2 mb-0 small">
+                        <i class="fas fa-info-circle me-1"></i> Staff, Manager এবং অন্য user পরে <b>Settings → Role Management</b> থেকে তৈরি করা যাবে।
+                    </div>
+                </div>
+            </div>
+
+            <!-- ===== STEP 2: PRODUCTS ===== -->
+            <div class="section-title"><i class="fas fa-box"></i> Step 2: Products যোগ করুন <span class="text-muted fw-normal fs-6">(Optional)</span></div>
+            <div class="table-responsive">
+                <table class="table table-bordered table-sm align-middle" id="productTable">
+                    <thead>
+                        <tr>
+                            <th style="min-width:100px;">Item Code</th>
+                            <th style="min-width:160px;">Product Name</th>
+                            <th style="min-width:110px;">Buy Price (৳)</th>
+                            <th style="min-width:110px;">Sell Price (৳)</th>
+                            <th style="min-width:90px;">Stock</th>
+                            <th style="width:40px;"></th>
+                        </tr>
+                    </thead>
+                    <tbody id="productBody">
+                        <tr>
+                            <td><input type="text" name="p_code[]" class="form-control form-control-sm" placeholder="P-01"></td>
+                            <td><input type="text" name="p_name[]" class="form-control form-control-sm" placeholder="Product Name"></td>
+                            <td><input type="number" name="p_buy[]" class="form-control form-control-sm" placeholder="0" min="0"></td>
+                            <td><input type="number" name="p_sell[]" class="form-control form-control-sm" placeholder="0" min="0"></td>
+                            <td><input type="number" name="p_stock[]" class="form-control form-control-sm" placeholder="0" min="0"></td>
+                            <td><button type="button" class="btn btn-sm btn-outline-danger remove-btn" onclick="removeRow(this, 'product')"><i class="fas fa-times"></i></button></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <button type="button" class="btn add-btn btn-sm mb-3 px-4 py-2" onclick="addProductRow()">
+                <i class="fas fa-plus me-1"></i> আরও Product যোগ করুন
+            </button>
+
+            <!-- ===== STEP 3: SUPPLIER DUES ===== -->
+            <div class="section-title"><i class="fas fa-handshake"></i> Step 3: Supplier Opening Dues <span class="text-muted fw-normal fs-6">(Optional)</span></div>
+            <div id="partyBody">
+                <div class="row g-2 mb-2 party-row align-items-center">
+                    <div class="col-md-5">
+                        <input type="text" name="party_name[]" class="form-control" placeholder="Supplier নাম">
+                    </div>
+                    <div class="col-md-5">
+                        <div class="input-group">
+                            <span class="input-group-text fw-bold">Due ৳</span>
+                            <input type="number" name="party_due[]" class="form-control" placeholder="0" min="0">
+                        </div>
+                    </div>
+                    <div class="col-md-2">
+                        <button type="button" class="btn btn-outline-danger w-100 remove-btn" onclick="removeRow(this, 'party')"><i class="fas fa-times"></i></button>
+                    </div>
+                </div>
+            </div>
+            <button type="button" class="btn add-btn btn-sm mb-3 px-4 py-2" onclick="addPartyRow()">
+                <i class="fas fa-plus me-1"></i> আরও Supplier যোগ করুন
+            </button>
+
+            <hr class="my-4">
+            <button type="submit" class="btn btn-primary w-100 py-3" style="font-size: 18px; font-weight: bold; border-radius: 10px;">
+                <i class="fas fa-check-circle me-2"></i> Save & Launch Software
+            </button>
+        </form>
+    </div>
+</div>
+
+<script>
+function addProductRow() {
+    const tbody = document.getElementById('productBody');
+    const rowCount = tbody.rows.length + 1;
+    const row = `<tr>
+        <td><input type="text" name="p_code[]" class="form-control form-control-sm" placeholder="P-0${rowCount}"></td>
+        <td><input type="text" name="p_name[]" class="form-control form-control-sm" placeholder="Product Name"></td>
+        <td><input type="number" name="p_buy[]" class="form-control form-control-sm" placeholder="0" min="0"></td>
+        <td><input type="number" name="p_sell[]" class="form-control form-control-sm" placeholder="0" min="0"></td>
+        <td><input type="number" name="p_stock[]" class="form-control form-control-sm" placeholder="0" min="0"></td>
+        <td><button type="button" class="btn btn-sm btn-outline-danger remove-btn" onclick="removeRow(this,'product')"><i class="fas fa-times"></i></button></td>
+    </tr>`;
+    tbody.insertAdjacentHTML('beforeend', row);
+}
+
+function addPartyRow() {
+    const container = document.getElementById('partyBody');
+    const div = `<div class="row g-2 mb-2 party-row align-items-center">
+        <div class="col-md-5">
+            <input type="text" name="party_name[]" class="form-control" placeholder="Supplier নাম">
+        </div>
+        <div class="col-md-5">
+            <div class="input-group">
+                <span class="input-group-text fw-bold">Due ৳</span>
+                <input type="number" name="party_due[]" class="form-control" placeholder="0" min="0">
+            </div>
+        </div>
+        <div class="col-md-2">
+            <button type="button" class="btn btn-outline-danger w-100 remove-btn" onclick="removeRow(this,'party')"><i class="fas fa-times"></i></button>
+        </div>
+    </div>`;
+    container.insertAdjacentHTML('beforeend', div);
+}
+
+function removeRow(btn, type) {
+    if (type === 'product') {
+        const tbody = document.getElementById('productBody');
+        if (tbody.rows.length <= 1) { alert('কমপক্ষে ১টি row রাখতে হবে!'); return; }
+        btn.closest('tr').remove();
+    } else {
+        const container = document.getElementById('partyBody');
+        if (container.querySelectorAll('.party-row').length <= 1) { alert('কমপক্ষে ১টি row রাখতে হবে!'); return; }
+        btn.closest('.party-row').remove();
+    }
+    updatePreview();
+}
+
+// ===== LIVE NET WORTH PREVIEW =====
+function updatePreview() {
+    let stockVal = 0;
+    const buyInputs = document.querySelectorAll('input[name="p_buy[]"]');
+    const qtyInputs = document.querySelectorAll('input[name="p_stock[]"]');
+    buyInputs.forEach((inp, i) => {
+        const buy = parseFloat(inp.value) || 0;
+        const qty = parseFloat(qtyInputs[i]?.value) || 0;
+        stockVal += buy * qty;
+    });
+
+    let dueVal = 0;
+    document.querySelectorAll('input[name="party_due[]"]').forEach(inp => {
+        dueVal += parseFloat(inp.value) || 0;
+    });
+
+    const nw = stockVal - dueVal;
+    const fmt   = v => '৳ ' + Math.abs(Math.round(v)).toLocaleString('en-IN');
+    const fmtSm = v => (v < 0 ? '-৳' : '৳') + Math.abs(Math.round(v)).toLocaleString('en-IN');
+
+    // Desktop sidebar
+    const stockEl = document.getElementById('prev_stock');
+    const dueEl   = document.getElementById('prev_due');
+    const nwEl    = document.getElementById('prev_nw');
+    if (stockEl) stockEl.textContent = fmt(stockVal);
+    if (dueEl)   dueEl.textContent   = fmt(dueVal);
+    if (nwEl) {
+        nwEl.textContent = fmtSm(nw);
+        nwEl.className = 'preview-nw ' + (nw >= 0 ? 'positive' : 'negative');
+    }
+
+    // Mobile bar
+    const smStock = document.getElementById('prev_stock_sm');
+    const smDue   = document.getElementById('prev_due_sm');
+    const smNw    = document.getElementById('prev_nw_sm');
+    if (smStock) smStock.textContent = fmt(stockVal);
+    if (smDue)   smDue.textContent   = fmt(dueVal);
+    if (smNw) {
+        smNw.textContent = fmtSm(nw);
+        smNw.style.color = nw >= 0 ? '#1de9b6' : '#ff7043';
+    }
+}
+
+// ইনপুট পরিবর্তনে auto-update (event delegation)
+document.addEventListener('input', function(e) {
+    const n = e.target.name;
+    if (n === 'p_buy[]' || n === 'p_stock[]' || n === 'party_due[]') {
+        updatePreview();
+    }
+});
+
+// পেজ লোডে একবার চালানো
+updatePreview();
+</script>
+
+</div> <!-- /setup-card -->
+</div> <!-- /col-lg-9 -->
+</div> <!-- /row -->
+</div> <!-- /container-fluid -->
+
+</body>
+</html>

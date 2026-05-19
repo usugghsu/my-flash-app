@@ -1,0 +1,202 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="container-fluid mt-2 mb-5">
+    
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h3 class="fw-bold text-dark m-0"><i class="fas fa-university text-primary me-2"></i>Advanced Loan Management</h3>
+        <button class="btn btn-outline-primary fw-bold px-4" onclick="window.print()"><i class="fas fa-print me-2"></i>Print Statement</button>
+    </div>
+
+    {% set total_principal = loans | sum(attribute='loan_amount') %}
+    {% set total_interest = loans | sum(attribute='interest_amount') %}
+    {% set total_payable = loans | sum(attribute='total_payable') %}
+    {% set total_paid = loans | sum(attribute='paid_amount') %}
+    {% set total_rem = loans | sum(attribute='remaining') %}
+    {% set progress = (total_paid / total_payable * 100) | round(1) if total_payable > 0 else 0 %}
+
+    <div class="row g-4 mb-5">
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm p-4 rounded-4" style="border-left: 5px solid #4e73df;">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div><p class="text-muted fw-bold mb-1 small">Total Principal (আসল)</p><h4 class="fw-bold text-primary m-0">৳ {{ total_principal | int }}</h4></div>
+                    <i class="fas fa-hand-holding-usd fa-2x text-primary opacity-25"></i>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm p-4 rounded-4" style="border-left: 5px solid #f6c23e; background: #fffdf6;">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div><p class="text-warning fw-bold mb-1 small">Total Interest (সুদ)</p><h4 class="fw-bold text-warning m-0">৳ {{ total_interest | int }}</h4></div>
+                    <i class="fas fa-percent fa-2x text-warning opacity-25"></i>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm p-4 rounded-4" style="border-left: 5px solid #1cc88a; background: #f4fdf8;">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div><p class="text-success fw-bold mb-1 small">Total Paid Amount</p><h4 class="fw-bold text-success m-0">৳ {{ total_paid | int }}</h4></div>
+                    <i class="fas fa-check-circle fa-2x text-success opacity-25"></i>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3">
+            <div class="card border-0 shadow-sm p-4 rounded-4" style="border-left: 5px solid #e74a3b; background: #fdf5f5;">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div><p class="text-danger fw-bold mb-1 small">Outstanding (বকেয়া)</p><h4 class="fw-bold text-danger m-0">৳ {{ total_rem | int }}</h4></div>
+                    <i class="fas fa-exclamation-circle fa-2x text-danger opacity-25"></i>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-12 mt-3">
+            <p class="small fw-bold text-muted mb-2">Overall Loan Recovery Progress: {{ progress }}%</p>
+            <div class="progress" style="height: 12px; border-radius: 10px;">
+                <div class="progress-bar bg-success progress-bar-striped progress-bar-animated" role="progressbar" style="width: {{ progress }}%"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4 mb-5">
+        <div class="col-md-7">
+            <div class="card border-0 shadow-sm rounded-4 h-100">
+                <div class="card-header bg-white border-bottom p-4">
+                    <h5 class="fw-bold text-primary m-0"><i class="fas fa-plus-circle me-2"></i>New Loan Entry</h5>
+                </div>
+                <div class="card-body p-4">
+                    <form action="/loan_management" method="POST" class="row g-3">
+                        <input type="hidden" name="action" value="new_loan">
+                        <div class="col-md-6">
+                            <label class="small fw-bold text-muted mb-1">Bank / NGO Name</label>
+                            <input type="text" name="bank_name" class="form-control border-primary" placeholder="e.g. BRAC Bank" required>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="small fw-bold text-muted mb-1">Duration (Months)</label>
+                            <input type="number" name="duration" id="ln_duration" class="form-control border-primary" placeholder="e.g. 12" value="1" oninput="calcEMI()" required>
+                        </div>
+                        
+                        <div class="col-md-6">
+                            <label class="small fw-bold text-primary mb-1">Principal Amount (আসল ৳)</label>
+                            <input type="number" name="loan_amount" id="ln_principal" class="form-control border-primary fw-bold text-primary" placeholder="0" oninput="calcEMI()" required>
+                            <small class="text-muted" style="font-size: 11px;">*This adds to your Cash Wallet</small>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="small fw-bold text-warning mb-1">Total Interest (মোট সুদ ৳)</label>
+                            <input type="number" name="interest_amount" id="ln_interest" class="form-control border-warning fw-bold text-warning" placeholder="0" oninput="calcEMI()">
+                            <small class="text-muted" style="font-size: 11px;">*Flat total profit taken by Bank</small>
+                        </div>
+
+                        <div class="col-12 bg-light p-3 rounded border my-2">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div><span class="small fw-bold text-muted">Total Payable:</span> <h5 class="fw-bold text-danger m-0" id="lbl_total">৳ 0</h5></div>
+                                <div class="text-end"><span class="small fw-bold text-muted">Est. Monthly EMI:</span> <h5 class="fw-bold text-info m-0" id="lbl_emi">৳ 0 / month</h5></div>
+                            </div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label class="small fw-bold text-muted mb-1">Add Principal To Wallet</label>
+                            <select name="wallet_name" class="form-select border-dark">
+                                {% for w in wallets %}<option>{{ w.name }}</option>{% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="small fw-bold text-muted mb-1">Note</label>
+                            <input type="text" name="note" class="form-control" placeholder="Optional...">
+                        </div>
+                        <div class="col-12 mt-3">
+                            <button class="btn btn-primary w-100 fw-bold py-2"><i class="fas fa-save me-2"></i>Save New Loan</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-5">
+            <div class="card border-0 shadow-sm rounded-4 h-100 border-start border-4 border-danger">
+                <div class="card-header bg-white border-bottom p-4">
+                    <h5 class="fw-bold text-danger m-0"><i class="fas fa-money-check-alt me-2"></i>Pay Kisti (EMI)</h5>
+                </div>
+                <div class="card-body p-4">
+                    <form action="/loan_management" method="POST" class="row g-3">
+                        <input type="hidden" name="action" value="repay">
+                        <div class="col-12">
+                            <label class="small fw-bold text-muted mb-1">Select Active Loan</label>
+                            <select name="loan_id" class="form-select border-danger fw-bold">
+                                {% for l in loans %}{% if l.remaining > 0 %}
+                                    <option value="{{ l.id }}">{{ l.bank_name }} — Due: ৳{{ l.remaining | int }} (EMI: ৳{{ l.monthly_emi | int }})</option>
+                                {% endif %}{% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-12">
+                            <label class="small fw-bold text-muted mb-1">Pay Amount (৳)</label>
+                            <input type="number" name="repay_amount" class="form-control border-danger fw-bold text-danger fs-5" placeholder="0" required>
+                        </div>
+                        <div class="col-12">
+                            <label class="small fw-bold text-muted mb-1">Pay From Wallet</label>
+                            <select name="wallet_name" class="form-select border-dark">
+                                {% for w in wallets %}<option>{{ w.name }}</option>{% endfor %}
+                            </select>
+                        </div>
+                        <div class="col-12 mt-4">
+                            <button class="btn btn-danger w-100 fw-bold py-3"><i class="fas fa-paper-plane me-2"></i>Process Repayment</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm rounded-4">
+        <div class="card-header bg-dark text-white border-bottom p-4 d-flex justify-content-between align-items-center rounded-top-4">
+            <h5 class="fw-bold m-0"><i class="fas fa-list me-2"></i>Loan History Ledger</h5>
+        </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0 text-center">
+                    <thead class="bg-light text-muted small text-uppercase">
+                        <tr>
+                            <th class="ps-4 text-start">Date</th>
+                            <th class="text-start">Bank Name</th>
+                            <th>Principal + Interest</th>
+                            <th>Total Payable</th>
+                            <th class="text-info">EMI Amount</th>
+                            <th>Paid</th>
+                            <th class="text-danger">Due</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for l in loans %}
+                        <tr>
+                            <td class="ps-4 text-start small fw-bold text-muted">{{ l.date.split()[0] }}</td>
+                            <td class="text-start fw-bold text-dark">{{ l.bank_name }} <br><small class="text-muted fw-normal">{{ l.duration }} Months</small></td>
+                            <td class="small fw-bold">৳ {{ l.loan_amount | int }} <br><span class="text-warning">+ ৳ {{ l.interest_amount | int }}</span></td>
+                            <td class="fw-bold text-primary">৳ {{ l.total_payable | int }}</td>
+                            <td class="fw-bold text-info bg-info bg-opacity-10">৳ {{ l.monthly_emi | int }}</td>
+                            <td class="fw-bold text-success">৳ {{ l.paid_amount | int }}</td>
+                            <td class="fw-bold {{ 'text-danger' if l.remaining > 0 else 'text-muted' }}">৳ {{ l.remaining | int }}</td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="7" class="text-center text-muted py-4">কোনো লোনের হিস্ট্রি পাওয়া যায়নি।</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    function calcEMI() {
+        let p = parseFloat(document.getElementById('ln_principal').value) || 0;
+        let i = parseFloat(document.getElementById('ln_interest').value) || 0;
+        let d = parseInt(document.getElementById('ln_duration').value) || 1;
+        
+        let total = p + i;
+        let emi = total / d;
+        
+        document.getElementById('lbl_total').innerText = '৳ ' + total.toFixed(2);
+        document.getElementById('lbl_emi').innerText = '৳ ' + emi.toFixed(2) + ' / month';
+    }
+</script>
+{% endblock %}

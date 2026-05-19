@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+
+{% block title %}Master Correction Editor{% endblock %}
+
+{% block content %}
+<div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2 class="fw-bold text-dark"><i class="fas fa-tools text-warning me-2"></i>Master Correction Editor</h2>
+    </div>
+
+    <div class="alert alert-info border-0 shadow-sm rounded-3 mb-4">
+        <i class="fas fa-info-circle me-2"></i> <strong>Admin Note:</strong> এখান থেকে আপনি ইনভয়েস বা পারচেজের ছোটখাটো ভুল (যেমন- কাস্টমারের নাম, ডিসকাউন্ট, মোবাইল নাম্বার বা পেমেন্ট মেথড) এডিট করতে পারবেন। 
+    </div>
+
+    <div class="row">
+        <!-- 🔴 INVOICE EDIT SECTION -->
+        <div class="col-md-6 mb-4">
+            <div class="card border-0 shadow-sm rounded-4 h-100">
+                <div class="card-header bg-primary text-white rounded-top-4 py-3">
+                    <h5 class="mb-0 fw-bold"><i class="fas fa-file-invoice me-2"></i>Invoice Correction</h5>
+                </div>
+                <div class="card-body p-4">
+                    <p class="text-muted small mb-4">কাস্টমারের নাম, মোবাইল, ঠিকানা বা ডিসকাউন্ট ভুল হলে এখান থেকে ইনভয়েস নাম্বার দিয়ে এডিট করুন।</p>
+                    
+                    <form method="POST" action="/main_editor" class="mb-3">
+                        <input type="hidden" name="search_type" value="invoice">
+                        <div class="input-group">
+                            <input type="text" name="search_no" class="form-control" placeholder="যেমন: INV-1001" value="{{ search_invoice or '' }}" required>
+                            <button type="submit" class="btn btn-primary"><i class="fas fa-search"></i> Search</button>
+                        </div>
+                    </form>
+
+                    {% if search_invoice and invoice_data %}
+                        <div class="alert alert-success p-3 rounded-3 mt-3">
+                            <h6 class="fw-bold"><i class="fas fa-check-circle me-1"></i> Invoice Found!</h6>
+                            <p class="mb-1 small"><strong>Customer:</strong> {{ invoice_data.customer_name }}</p>
+                            <p class="mb-1 small"><strong>Total:</strong> ৳{{ invoice_data.net_payable }}</p>
+                            <p class="mb-3 small"><strong>Status:</strong> <span class="badge bg-info">{{ invoice_data.status }}</span></p>
+                            <a href="/invoice/edit/{{ invoice_data.invoice_no }}" class="btn btn-warning btn-sm fw-bold w-100">
+                                <i class="fas fa-edit me-1"></i> Go to Invoice Edit
+                            </a>
+                        </div>
+                    {% elif search_invoice and not invoice_data %}
+                        <div class="alert alert-danger mt-3 py-2 small"><i class="fas fa-times-circle me-1"></i> ইনভয়েসটি পাওয়া যায়নি।</div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+
+        <!-- 🔴 PURCHASE EDIT SECTION -->
+        <div class="col-md-6 mb-4">
+            <div class="card border-0 shadow-sm rounded-4 h-100">
+                <div class="card-header bg-success text-white rounded-top-4 py-3">
+                    <h5 class="mb-0 fw-bold"><i class="fas fa-shopping-cart me-2"></i>Purchase Correction</h5>
+                </div>
+                <div class="card-body p-4">
+                    <p class="text-muted small mb-4">সাপ্লায়ারের নাম, মেমো নাম্বার বা পেমেন্ট মেথড ভুল হলে এখান থেকে পারচেজ নাম্বার দিয়ে এডিট করুন।</p>
+                    
+                    <form method="POST" action="/main_editor" class="mb-3">
+                        <input type="hidden" name="search_type" value="purchase">
+                        <div class="input-group">
+                            <input type="text" name="search_no" class="form-control" placeholder="যেমন: PUR-001" value="{{ search_purchase or '' }}" required>
+                            <button type="submit" class="btn btn-success"><i class="fas fa-search"></i> Search</button>
+                        </div>
+                    </form>
+
+                    {% if search_purchase and purchase_data %}
+                        <div class="alert alert-success p-3 rounded-3 mt-3">
+                            <h6 class="fw-bold"><i class="fas fa-check-circle me-1"></i> Purchase Found!</h6>
+                            <p class="mb-1 small"><strong>Supplier:</strong> {{ purchase_data.party_name }}</p>
+                            <p class="mb-1 small"><strong>Total Cost:</strong> ৳{{ purchase_data.total_cost }}</p>
+                            <p class="mb-3 small"><strong>Due:</strong> ৳{{ purchase_data.due_amount }}</p>
+                            <a href="/edit_purchase/{{ purchase_data.pur_no }}" class="btn btn-warning btn-sm fw-bold w-100">
+                                <i class="fas fa-edit me-1"></i> Go to Purchase Edit
+                            </a>
+                        </div>
+                    {% elif search_purchase and not purchase_data %}
+                        <div class="alert alert-danger mt-3 py-2 small"><i class="fas fa-times-circle me-1"></i> পারচেজ রেকর্ড পাওয়া যায়নি।</div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

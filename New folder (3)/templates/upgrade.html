@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container d-flex justify-content-center align-items-center" style="min-height:80vh;">
+  <div class="text-center" style="max-width:520px;">
+
+    <div style="font-size:80px;margin-bottom:16px;">🔒</div>
+
+    <h2 class="fw-bold mb-2" style="color:#212529;">
+      এই ফিচারটি আপনার প্ল্যানে নেই
+    </h2>
+    <p class="text-muted mb-4">
+      আপনি এখন
+      <span class="badge bg-secondary">
+        {% if current_plan == 'free' %}🆓 Free{% elif current_plan == 'pro' %}⭐ Pro{% else %}👑 Premium{% endif %}
+      </span>
+      plan-এ আছেন। এই পেজটি দেখতে
+      <strong>
+        {% if required_plan == 'pro' %}⭐ Pro{% else %}👑 Premium{% endif %}
+      </strong>
+      plan লাগবে।
+    </p>
+
+    {# Plan comparison cards #}
+    <div class="row g-3 mb-4 text-start">
+
+      {# FREE #}
+      <div class="col-md-4">
+        <div class="card h-100 border-0 shadow-sm {% if current_plan == 'free' %}border border-primary{% endif %}" style="border-radius:14px;">
+          <div class="card-body p-3">
+            <div class="fw-bold mb-2">🆓 Free</div>
+            <ul class="list-unstyled small text-muted mb-0">
+              <li>✅ Invoice তৈরি ও দেখা</li>
+              <li>✅ Purchase Entry</li>
+              <li>✅ Stock / Inventory</li>
+              <li class="text-danger">❌ Delivery</li>
+              <li class="text-danger">❌ Return/Exchange</li>
+              <li class="text-danger">❌ Party/Supplier</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      {# PRO #}
+      <div class="col-md-4">
+        <div class="card h-100 border-0 shadow-sm {% if current_plan == 'pro' %}border border-primary{% endif %}" style="border-radius:14px;background:{% if required_plan == 'pro' %}#e8f4ff{% else %}#fff{% endif %};">
+          <div class="card-body p-3">
+            <div class="fw-bold mb-2 text-primary">⭐ Pro</div>
+            <ul class="list-unstyled small text-muted mb-0">
+              <li>✅ Free-এর সব কিছু</li>
+              <li>✅ Delivery Management</li>
+              <li>✅ Return & Exchange</li>
+              <li>✅ Party / Supplier</li>
+              <li>✅ Expenses & Wallet</li>
+              <li>✅ Courier (Steadfast)</li>
+              <li class="text-danger">❌ Financial Report</li>
+              <li class="text-danger">❌ Role Management</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      {# PREMIUM #}
+      <div class="col-md-4">
+        <div class="card h-100 border-0 shadow" style="border-radius:14px;background:{% if required_plan == 'premium' %}#fff8e1{% else %}#fff{% endif %};">
+          <div class="card-body p-3">
+            <div class="fw-bold mb-2" style="color:#e6a817;">👑 Premium</div>
+            <ul class="list-unstyled small text-muted mb-0">
+              <li>✅ Pro-এর সব কিছু</li>
+              <li>✅ Financial Report</li>
+              <li>✅ Role Management (Staff)</li>
+              <li>✅ Price Editor</li>
+              <li>✅ Courier API Full</li>
+              <li>✅ Security Log</li>
+              <li>✅ Customer Analytics</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <p class="text-muted small mb-3">Upgrade করতে আপনার reseller বা Anthropic-এর সাথে যোগাযোগ করুন।</p>
+
+    <a href="javascript:history.back()" class="btn btn-outline-secondary me-2">
+      ← ফিরে যাও
+    </a>
+    <a href="/" class="btn btn-primary">
+      🏠 Dashboard
+    </a>
+
+  </div>
+</div>
+{% endblock %}

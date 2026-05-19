@@ -1,0 +1,139 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="container-fluid mt-4 mb-5">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h3 class="fw-bold text-primary"><i class="fas fa-university me-2"></i>Accounts & Equity</h3>
+        <h4 class="fw-bold bg-success bg-opacity-10 text-success px-4 py-2 rounded-pill">Total Fund: ৳ {{ total_capital | int }}</h4>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-lg-5">
+            <div class="card border-0 shadow-sm rounded-4 mb-4">
+                <div class="card-body p-4">
+                    <h5 class="fw-bold text-primary mb-3"><i class="fas fa-plus-circle me-2"></i>Create New Account</h5>
+                    <form action="/add_wallet" method="POST">
+                        <div class="row g-2 mb-3">
+                            <div class="col-4">
+                                <select name="wallet_type" class="form-select border-primary bg-light fw-bold">
+                                    <option value="Bank">🏢 Bank</option>
+                                    <option value="MFS">📱 MFS</option>
+                                    <option value="Cash">💵 Cash</option>
+                                </select>
+                            </div>
+                            <div class="col-8">
+                                <input type="text" name="wallet_name" class="form-control border-primary" placeholder="e.g. Islami Bank, Bkash" required>
+                            </div>
+                        </div>
+                        <button type="submit" class="btn btn-primary w-100 fw-bold">Add Account</button>
+                    </form>
+                </div>
+            </div>
+
+            <div class="card border-0 shadow-sm rounded-4">
+                <div class="card-body p-4">
+                    <h5 class="fw-bold text-warning mb-3"><i class="fas fa-exchange-alt me-2"></i>Fund Transfer / Deposit</h5>
+                    <form action="/capital" method="POST">
+                        <div class="mb-3">
+                            <label class="small fw-bold text-muted">Action Type</label>
+                            <select name="type" class="form-select border-warning fw-bold text-dark" onchange="toggleTransfer(this.value)">
+                                <option value="Deposit">➕ Deposit Money</option>
+                                <option value="Withdraw">➖ Withdraw Money</option>
+                                <option value="Transfer">🔄 Transfer (Account to Account)</option>
+                            </select>
+                        </div>
+                        
+                        <div id="singleAccount">
+                            <div class="mb-3">
+                                <label class="small fw-bold text-muted">Select Account</label>
+                                <select name="wallet_name" class="form-select">
+                                    {% for w in wallets %}<option value="{{ w.name }}">{{ w.name }} (৳{{ w.balance|int }})</option>{% endfor %}
+                                </select>
+                            </div>
+                        </div>
+
+                        <div id="transferAccounts" style="display:none;">
+                            <div class="row g-2 mb-3">
+                                <div class="col-6">
+                                    <label class="small fw-bold text-muted">From Account</label>
+                                    <select name="from_wallet" class="form-select border-danger">
+                                        {% for w in wallets %}<option value="{{ w.name }}">{{ w.name }} (৳{{ w.balance|int }})</option>{% endfor %}
+                                    </select>
+                                </div>
+                                <div class="col-6">
+                                    <label class="small fw-bold text-muted">To Account</label>
+                                    <select name="to_wallet" class="form-select border-success">
+                                        {% for w in wallets %}<option value="{{ w.name }}">{{ w.name }} (৳{{ w.balance|int }})</option>{% endfor %}
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row g-2 mb-3">
+                            <div class="col-5">
+                                <label class="small fw-bold text-muted">Amount (৳)</label>
+                                <input type="number" name="amount" class="form-control fw-bold text-success" required>
+                            </div>
+                            <div class="col-7">
+                                <label class="small fw-bold text-muted">Note / Ref</label>
+                                <input type="text" name="note" class="form-control" placeholder="e.g. ATM Withdraw">
+                            </div>
+                        </div>
+                        <button type="submit" class="btn btn-dark w-100 fw-bold">Process Transaction</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-7">
+            <div class="card border-0 shadow-sm rounded-4 h-100">
+                <div class="card-body p-4">
+                    <h5 class="fw-bold text-dark mb-4"><i class="fas fa-list-ul text-info me-2"></i>Active Accounts List</h5>
+                    
+                    <div class="row g-3 mb-4">
+                        {% for w in wallets %}
+                        <div class="col-md-6">
+                            <div class="p-3 rounded-3 position-relative" style="background:{% if 'Cash' in w.name %}#e8f5e9{% elif 'Bank' in w.name %}#e8f0fe{% else %}#fce4ec{% endif %}; border:1px solid {% if 'Cash' in w.name %}#c8e6c9{% elif 'Bank' in w.name %}#b6d4fe{% else %}#f8bbd0{% endif %};">
+                                <div class="fw-bold text-dark mb-2">
+                                    {% if 'Cash' in w.name %}<i class="fas fa-money-bill-wave text-success me-2"></i>
+                                    {% elif 'Bank' in w.name %}<i class="fas fa-university text-primary me-2"></i>
+                                    {% else %}<i class="fas fa-mobile-alt text-danger me-2"></i>{% endif %}
+                                    {{ w.name }}
+                                </div>
+                                <h4 class="fw-bold m-0 text-dark">৳ {{ w.balance | int }}</h4>
+                                <form action="/delete_wallet/{{ w.id }}" method="POST" class="position-absolute top-0 end-0 m-2" onsubmit="return confirm('Delete this account?')">
+                                    <button class="btn btn-sm text-danger"><i class="fas fa-trash"></i></button>
+                                </form>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+
+                    <h5 class="fw-bold text-dark mb-3"><i class="fas fa-truck-loading text-warning me-2"></i>Active Courier Accounts</h5>
+                    <div class="row g-3">
+                        {% for c in couriers %}
+                        <div class="col-md-6">
+                            <div class="p-3 rounded-3 position-relative" style="background:#fff8e1; border:1px solid #ffecb3;">
+                                <div class="fw-bold text-dark mb-2"><i class="fas fa-truck text-warning me-2"></i>{{ c.name }}</div>
+                                <h4 class="fw-bold m-0 text-dark">৳ {{ c.balance | int }}</h4>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<script>
+    function toggleTransfer(val) {
+        if(val === 'Transfer') {
+            document.getElementById('singleAccount').style.display = 'none';
+            document.getElementById('transferAccounts').style.display = 'block';
+        } else {
+            document.getElementById('singleAccount').style.display = 'block';
+            document.getElementById('transferAccounts').style.display = 'none';
+        }
+    }
+</script>
+{% endblock %}

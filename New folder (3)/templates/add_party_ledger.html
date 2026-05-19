@@ -1,0 +1,62 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="container mt-4 mb-5">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h3 class="fw-bold"><i class="fas fa-book-open text-warning me-2"></i>Add Party Opening Dues</h3>
+        <a href="/settings" class="btn btn-outline-secondary fw-bold shadow-sm">Back</a>
+    </div>
+
+    <div class="row">
+        <div class="col-md-5">
+            <div class="card shadow-sm border-0 rounded-4 border-start border-4 border-warning">
+                <div class="card-header bg-white fw-bold py-3">নতুন সাপ্লায়ার ও বকেয়া যোগ করুন</div>
+                <div class="card-body p-4">
+                    <form action="/save_opening_party" method="POST">
+                        <div class="mb-3">
+                            <label class="small fw-bold text-muted">Party / Supplier Name</label>
+                            <input type="text" name="party_name" class="form-control fw-bold border-primary" placeholder="দোকানের বা মালিকের নাম" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="small fw-bold text-muted">Mobile Number</label>
+                            <input type="text" name="mobile" class="form-control" placeholder="017xxxxxxxx" required>
+                        </div>
+                        <div class="mb-3">
+                            <label class="small fw-bold text-muted">Address</label>
+                            <input type="text" name="address" class="form-control" placeholder="দোকানের ঠিকানা">
+                        </div>
+                        <div class="mb-4 p-3 rounded-3" style="background:#fffcf5; border:1px solid #fce096;">
+                            <label class="small fw-bold text-danger">Opening Due Amount (আগের বকেয়া) ৳</label>
+                            <input type="number" name="opening_due" class="form-control form-control-lg fw-bold text-danger border-danger" value="0">
+                            <small class="text-muted">এই টাকাটি সরাসরি পার্টির লেজারে 'Opening Balance' হিসেবে জমা হবে।</small>
+                        </div>
+                        <button type="submit" class="btn btn-warning w-100 fw-bold py-2 shadow"><i class="fas fa-save me-2"></i>Save to Party Ledger</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-7">
+            <div class="card border-0 shadow-sm rounded-4">
+                <div class="card-header bg-dark text-white fw-bold py-3">সাম্প্রতিক এন্ট্রি সমূহ</div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0 text-center">
+                        <thead class="table-light text-dark">
+                            <tr><th>Code</th><th>Party Name</th><th>Total Due ৳</th><th>Action</th></tr>
+                        </thead>
+                        <tbody>
+                            {% for p in parties %}
+                            <tr>
+                                <td class="small fw-bold">{{ p.party_code }}</td>
+                                <td class="text-start"><b>{{ p.party_name }}</b><br><small class="text-muted">{{ p.mobile }}</small></td>
+                                <td class="text-danger fw-bold">৳ {{ p.opening_due or 0 }}</td>
+                                <td><a href="/party_ledger/{{ p.party_name }}" class="btn btn-sm btn-info text-white fw-bold">View Ledger</a></td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

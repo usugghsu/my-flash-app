@@ -1,0 +1,818 @@
+{% extends 'base.html' %}
+
+{% block head %}
+<style>
+    .settings-card { border: none; border-radius: 15px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); transition: 0.3s; background: white;}
+    .settings-card:hover { box-shadow: 0 8px 25px rgba(0,0,0,0.1); transform: translateY(-3px);}
+    
+    .card-header-custom { background: linear-gradient(135deg, #1155cc, #0a3d91); color: white; border-radius: 15px 15px 0 0 !important; padding: 20px; }
+    .card-header-security { background: linear-gradient(135deg, #e74a3b, #be2617); color: white; border-radius: 15px 15px 0 0 !important; padding: 20px; }
+    
+    .profile-pic-wrapper { position: relative; width: 140px; height: 140px; margin: 0 auto 20px; }
+    .profile-pic { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; border: 5px solid #e8f0fe; box-shadow: 0 5px 15px rgba(0,0,0,0.15); transition: 0.3s; background: white;}
+    
+    .upload-btn { position: absolute; bottom: 5px; right: 5px; background: #1cc88a; border: 3px solid white; border-radius: 50%; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: 0.3s; color: white; font-size: 16px; box-shadow: 0 4px 10px rgba(0,0,0,0.15);}
+    .upload-btn:hover { background: #13855c; transform: scale(1.1); }
+    
+    /* 🔴 FIXED: শুধু লোগো আপলোডের বাটনটা লুকানো হয়েছে, যাতে রিস্টোরের বাটন দেখা যায় */
+    #logo_upload { display: none; } 
+    
+    .custom-input { border-radius: 10px; padding: 12px 15px; border: 1px solid #e3e6f0; background-color: #f8f9fc; font-weight: 600; color: #5a5c69; transition: 0.3s;}
+    .custom-input:focus { background-color: #fff; border-color: #1155cc; box-shadow: 0 0 0 0.25rem rgba(17, 85, 204, 0.15); outline: none;}
+    
+    .form-label-brand { font-weight: 800; color: #1155cc; font-size: 13px; text-transform: uppercase; letter-spacing: 0.5px; }
+    .form-label-sec { font-weight: 800; color: #e74a3b; font-size: 13px; text-transform: uppercase; letter-spacing: 0.5px; }
+    
+    .save-btn { background: linear-gradient(45deg, #1155cc, #1cc88a); border: none; color: white; border-radius: 50px; transition: 0.3s; box-shadow: 0 5px 15px rgba(28, 200, 138, 0.4);}
+    .save-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(28, 200, 138, 0.6); color: white;}
+
+    /* Role Management Styles */
+    .role-badge { font-size: 11px; padding: 3px 10px; border-radius: 20px; font-weight: 700; }
+    .role-superadmin { background: #fff3cd; color: #856404; }
+    .role-manager { background: #d1ecf1; color: #0c5460; }
+    .role-staff { background: #d4edda; color: #155724; }
+    .perm-check { accent-color: #6f42c1; }
+    .user-block { background: #fafafa; border: 1px solid #e9ecef; border-radius: 12px; padding: 18px; margin-bottom: 15px; transition: 0.2s; }
+    .user-block:hover { border-color: #6f42c1; box-shadow: 0 4px 12px rgba(111,66,193,0.08); }
+</style>
+<script>
+// আপডেট চেক করো
+function checkForUpdate() {
+    const btn = document.getElementById('check-update-btn');
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>চেক করা হচ্ছে...';
+    btn.disabled = true;
+
+    fetch('/system/update_info')
+        .then(r => r.json())
+        .then(d => {
+            btn.innerHTML = '<i class="fas fa-sync-alt me-2"></i>আপডেট চেক করুন';
+            btn.disabled = false;
+
+            const updateCard   = document.getElementById('update-card');
+            const uptodateCard = document.getElementById('uptodate-card');
+            const badge        = document.getElementById('update-version-badge');
+            const msg          = document.getElementById('update-message');
+            const uptodateMsg  = document.getElementById('uptodate-msg');
+
+            if (d.status === 'update_available') {
+                updateCard.style.display   = 'block';
+                uptodateCard.style.display = 'none';
+                badge.textContent = 'v' + d.current + ' → v' + d.remote;
+                msg.textContent   = d.message || 'নতুন আপডেট পাওয়া গেছে!';
+            } else if (d.status === 'up_to_date') {
+                updateCard.style.display   = 'none';
+                uptodateCard.style.display = 'block';
+                uptodateMsg.textContent    = '✅ সফটওয়্যার সর্বশেষ version (v' + d.current + ') এ আছে';
+            } else {
+                uptodateCard.style.display = 'block';
+                uptodateMsg.textContent    = 'চেক করা যায়নি। পরে আবার চেষ্টা করুন।';
+            }
+        })
+        .catch(() => {
+            btn.innerHTML = '<i class="fas fa-sync-alt me-2"></i>আপডেট চেক করুন';
+            btn.disabled  = false;
+            alert('❌ Server এর সাথে যোগাযোগ করা যাচ্ছে না।');
+        });
+}
+
+// আপডেট Install করো
+function installUpdate() {
+    if (!confirm('⚠️ আপডেট Install করলে সফটওয়্যার restart নেবে। এখন করবেন?')) return;
+    const btn = document.getElementById('install-btn');
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Install হচ্ছে...';
+    btn.disabled  = true;
+
+    fetch('/system/check_update')
+        .then(r => r.json())
+        .then(d => {
+            if (d.status === 'updated') {
+                alert('✅ আপডেট সফল! v' + d.from + ' → v' + d.to + '
+সফটওয়্যার restart নিচ্ছে...');
+            } else if (d.status === 'up_to_date') {
+                alert('ℹ️ ইতিমধ্যে সর্বশেষ version এ আছেন।');
+                document.getElementById('update-card').style.display   = 'none';
+                document.getElementById('uptodate-card').style.display = 'block';
+            } else {
+                alert('❌ আপডেট হয়নি: ' + (d.msg || d.status));
+                btn.innerHTML = '<i class="fas fa-download me-2"></i>এখনই আপডেট Install করুন';
+                btn.disabled  = false;
+            }
+        })
+        .catch(() => {
+            alert('⚠️ Restart হচ্ছে — একটু পর refresh করুন।');
+        });
+}
+
+// Page load হলে automatically check করো
+document.addEventListener('DOMContentLoaded', function() {
+    checkForUpdate();
+    loadBackupStatus();
+});
+
+// Cloud Backup status
+function loadBackupStatus() {
+    fetch('/settings/backup_status')
+        .then(r => r.json())
+        .then(d => {
+            const badge = document.getElementById('backup-badge');
+            const btn   = document.getElementById('backup-btn');
+            const info  = document.getElementById('backup-info');
+            if (!badge) return;
+            if (d.remaining === 0) {
+                badge.textContent = 'আজকের সীমা শেষ ✗';
+                badge.className   = 'badge bg-danger px-3 py-2';
+                btn.disabled      = true;
+                btn.classList.replace('btn-primary','btn-secondary');
+                info.textContent  = 'আজকে ২টি backup সম্পন্ন। আগামীকাল আবার পারবেন।';
+            } else {
+                badge.textContent = 'আজকে ' + d.remaining + 'টি বাকি';
+                badge.className   = d.remaining === 2 ? 'badge bg-success px-3 py-2' : 'badge bg-warning px-3 py-2';
+                info.textContent  = 'আজকে ' + d.used + '/2 টি backup করা হয়েছে।';
+            }
+        })
+        .catch(function() {
+            const badge = document.getElementById('backup-badge');
+            if (badge) { badge.textContent = 'Status অজানা'; badge.className = 'badge bg-secondary px-3 py-2'; }
+        });
+}
+
+function confirmBackup() {
+    return confirm('☁️ এখনই GitHub-এ Cloud Backup করবেন?');
+}
+
+// ✅ FIX: Terms textarea → main form hidden field sync
+// যাতে উপরের "Save Changes" বাটনে Terms গায়েব না হয়
+document.addEventListener('DOMContentLoaded', function() {
+    const termsTA = document.getElementById('termsTextarea');
+    const mainHidden = document.getElementById('mainFormTerms');
+    if (termsTA && mainHidden) {
+        termsTA.addEventListener('input', function() {
+            mainHidden.value = termsTA.value;
+        });
+    }
+});
+</script>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid mb-5 mt-2">
+    
+    <div class="d-flex justify-content-between align-items-center mb-4 border-bottom pb-3">
+        <h3 class="fw-bold text-dark m-0"><i class="fas fa-cog text-secondary me-2"></i>System Settings</h3>
+        <button type="button" onclick="document.getElementById('settingsForm').submit();" class="btn save-btn fw-bold px-4 py-2">
+            <i class="fas fa-save me-2"></i> Save Changes
+        </button>
+    </div>
+
+    {% if request.args.get('success') %}
+    <div class="alert alert-success fw-bold shadow-sm rounded-4 border-0 bg-success text-white mb-4 d-flex align-items-center p-3" style="background: linear-gradient(45deg, #1cc88a, #13855c) !important;">
+        <i class="fas fa-check-circle fs-3 me-3"></i> 
+        <div>
+            <h6 class="mb-0 fw-bold" style="letter-spacing: 1px;">UPDATE SUCCESSFUL!</h6>
+            <small class="text-white-50">Your shop settings and security logic have been saved perfectly.</small>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if request.args.get('msg') %}
+    <div class="alert alert-info fw-bold shadow-sm rounded-4 border-0 mb-4 d-flex align-items-center p-3">
+        <i class="fas fa-info-circle fs-3 me-3 text-info"></i> 
+        <div>
+            <h6 class="mb-0 fw-bold text-dark">{{ request.args.get('msg') }}</h6>
+        </div>
+    </div>
+    {% endif %}
+
+    <!-- ===== LICENSE & SERVER ===== -->
+    <div class="row g-4 mt-1 mb-4">
+        <div class="col-12">
+            <div class="card settings-card" style="border-left: 5px solid #f6c23e;">
+                <div class="card-header-custom d-flex align-items-center" style="background: linear-gradient(135deg, #f6c23e, #e0a800);">
+                    <i class="fas fa-key fs-4 me-3 text-dark"></i>
+                    <h5 class="fw-bold m-0 text-dark">License & Server Management</h5>
+                </div>
+                <div class="card-body p-4">
+                    <div class="row g-4">
+                        <div class="col-md-6">
+                            <div class="p-4 rounded-3 h-100" style="background:#fffcf5; border:1px solid #fce096;">
+                                <h6 class="fw-bold text-dark mb-2"><i class="fas fa-sync-alt text-warning me-2"></i>Reconnect Server</h6>
+                                <p class="small text-muted mb-3">যদি সার্ভার সমস্যার কারণে লাইসেন্স এরর দেখায় বা ইন্টারনেট ছাড়া ঢোকার কারণে ব্লক দেখায়, তাহলে এখান থেকে সার্ভারে রিকানেক্ট করুন।</p>
+                                <form action="/settings/reconnect_server" method="POST">
+                                    <button type="submit" class="btn btn-warning fw-bold w-100 py-2 text-dark shadow-sm">
+                                        <i class="fas fa-plug me-2"></i>Reconnect to Master Server
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="p-4 rounded-3 h-100" style="background:#f8f9fa; border:1px solid #dee2e6;">
+                                <h6 class="fw-bold text-dark mb-2"><i class="fas fa-unlock-alt text-primary me-2"></i>Update License Key</h6>
+                                <p class="small text-muted mb-3">আপনার বর্তমান লাইসেন্সের মেয়াদ শেষ হয়ে গেলে এখানে নতুন লাইসেন্স কী (Key) বসিয়ে আপডেট করুন।</p>
+                                <form action="/settings/update_license" method="POST" class="d-flex gap-2">
+                                    <input type="text" name="new_license_key" class="form-control fw-bold border-primary" placeholder="PAGLA-XXXX-XXXX" required>
+                                    <button type="submit" class="btn btn-primary fw-bold px-4 shadow-sm">Update</button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+<!-- ===== 📦 OPENING BALANCE SETUP (MANUAL ENTRY) ===== -->
+    <div class="row g-4 mt-1 mb-4">
+        <div class="col-12">
+            <div class="card settings-card" style="border-left: 5px solid #1155cc;">
+                <div class="card-header-custom d-flex align-items-center">
+                    <i class="fas fa-boxes fs-4 me-3"></i>
+                    <h5 class="fw-bold m-0">Opening Balance Setup (পূর্বের হিসাব যুক্ত করুন)</h5>
+                </div>
+                <div class="card-body p-4">
+                    <div class="alert alert-primary small py-2 mb-4">
+                        <i class="fas fa-info-circle me-1"></i> <b>কি হবে?</b> সফটওয়্যারের শুরুতে আপনার দোকানের আগের সব স্টক এবং সাপ্লায়ারদের বকেয়া এখান থেকে একবারে ম্যানুয়ালি যুক্ত করতে পারবেন।
+                    </div>
+
+                    <!-- ===== CURRENT NET WORTH SNAPSHOT ===== -->
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-3 col-6">
+                            <div class="p-3 rounded-3 text-center" style="background:#e8f5e9; border:1px solid #c8e6c9;">
+                                <div class="small text-muted fw-bold">📦 Stock মূল্য</div>
+                                <div class="fw-bold fs-5 text-success">৳{{ opening_stock_val|int }}</div>
+                            </div>
+                        </div>
+                        <div class="col-md-3 col-6">
+                            <div class="p-3 rounded-3 text-center" style="background:#fff8e1; border:1px solid #ffe082;">
+                                <div class="small text-muted fw-bold">💵 Wallet Balance</div>
+                                <div class="fw-bold fs-5 text-warning">৳{{ opening_wallet|int }}</div>
+                            </div>
+                        </div>
+                        <div class="col-md-3 col-6">
+                            <div class="p-3 rounded-3 text-center" style="background:#fce4ec; border:1px solid #f48fb1;">
+                                <div class="small text-muted fw-bold">⚠️ Party Due</div>
+                                <div class="fw-bold fs-5 text-danger">৳{{ opening_party_due|int }}</div>
+                            </div>
+                        </div>
+                        <div class="col-md-3 col-6">
+                            <div class="p-3 rounded-3 text-center {% if opening_net_worth >= 0 %}" style="background:#e8f5e9; border:1px solid #a5d6a7;">
+                                <div class="small text-muted fw-bold">🏦 Net Worth</div>
+                                <div class="fw-bold fs-5 text-success">৳{{ opening_net_worth|int }}</div>
+                            {% else %}" style="background:#ffebee; border:1px solid #ef9a9a;">
+                                <div class="small text-muted fw-bold">🏦 Net Worth</div>
+                                <div class="fw-bold fs-5 text-danger">−৳{{ opening_net_worth|int|abs }}</div>
+                            {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row g-4 text-center">
+                        <div class="col-md-6">
+                            <div class="p-4 rounded-4 border-dashed h-100" style="border: 2px dashed #1155cc; background: #f0f5ff;">
+                                <div class="bg-primary text-white rounded-circle d-flex align-items-center justify-content-center mx-auto mb-3" style="width: 60px; height: 60px;">
+                                    <i class="fas fa-plus-circle fs-3"></i>
+                                </div>
+                                <h6 class="fw-bold text-dark">Add Opening Stock</h6>
+                                <p class="small text-muted mb-4">দোকানের বর্তমান সব প্রোডাক্টের স্টক সরাসরি এখানে যুক্ত করুন। এটি পার্চেজ হিসেবে কাউন্ট হবে না।</p>
+                                <a href="/add_manual_product" class="btn btn-primary fw-bold w-100 rounded-pill shadow-sm">
+                                    <i class="fas fa-layer-group me-2"></i>প্রোডাক্ট স্টক যুক্ত করুন
+                                </a>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="p-4 rounded-4 border-dashed h-100" style="border: 2px dashed #f6c23e; background: #fffcf5;">
+                                <div class="bg-warning text-dark rounded-circle d-flex align-items-center justify-content-center mx-auto mb-3" style="width: 60px; height: 60px;">
+                                    <i class="fas fa-book-open fs-3"></i>
+                                </div>
+                                <h6 class="fw-bold text-dark">Add Party Dues (Opening)</h6>
+                                <p class="small text-muted mb-4">সাপ্লায়ার বা পার্টির আগের যত বকেয়া পাওনা আছে তা সরাসরি তাদের লেজারে যুক্ত করে দিন।</p>
+                                <a href="/add_party_ledger" class="btn btn-warning fw-bold w-100 rounded-pill shadow-sm text-dark">
+                                    <i class="fas fa-file-invoice-dollar me-2"></i>পার্টির বকেয়া যুক্ত করুন
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- ===== BRAND & SECURITY FORM ===== -->
+    <form action="/settings" method="POST" enctype="multipart/form-data" id="settingsForm">
+        <!-- ✅ FIX: Terms গায়েব হওয়া বন্ধ — main form save করলেও terms DB তে থাকবে -->
+        <input type="hidden" name="terms_conditions" id="mainFormTerms" value="{{ settings.terms_conditions or '' }}">
+        <div class="row g-4">
+            
+            <div class="col-lg-5">
+                <div class="card settings-card h-100">
+                    <div class="card-header-custom d-flex align-items-center">
+                        <i class="fas fa-store fs-4 me-3"></i>
+                        <h5 class="fw-bold m-0">Brand & Logo Setup</h5>
+                    </div>
+                    <div class="card-body p-4 p-md-5 text-center">
+                        <div class="profile-pic-wrapper mt-2">
+                            {% if settings.logo_url %}
+                                <img src="{{ settings.logo_url }}" id="profilePreview" class="profile-pic">
+                            {% else %}
+                                <img src="https://ui-avatars.com/api/?name={{ shop_name }}&background=1155cc&color=fff&bold=true&size=200" id="profilePreview" class="profile-pic">
+                            {% endif %}
+                            <label for="logo_upload" class="upload-btn" title="Upload New Logo">
+                                <i class="fas fa-camera"></i>
+                            </label>
+                            <input type="file" id="logo_upload" name="logo_file" accept="image/*" onchange="previewImage(event)">
+                            <input type="hidden" name="current_logo" value="{{ settings.logo_url }}">
+                        </div>
+                        <p class="small text-muted mb-4 fw-bold"><i class="fas fa-info-circle text-primary me-1"></i> Click the camera icon to upload a square image.</p>
+                        <div class="text-start mt-4">
+                            <label class="form-label-brand mb-2"><i class="fas fa-signature me-1"></i> Business / Shop Name</label>
+                            <input type="text" name="shop_name" class="form-control custom-input fs-5 text-center text-primary" value="{{ settings.shop_name }}" required>
+                        </div>
+                        <div class="mt-3 p-3 rounded-3" style="background:#e8f5e9;border:1px solid #c8e6c9;">
+                            <label class="small fw-bold text-success mb-1"><i class="fas fa-hashtag me-1"></i>Sale Invoice শুরুর নম্বর</label>
+                            <div class="d-flex align-items-center gap-2 mb-3">
+                                <span class="fw-bold text-muted">INV-</span>
+                                <input type="number" name="invoice_start_no" class="form-control custom-input fw-bold" value="{{ settings.invoice_start_no or 101 }}" min="1" style="max-width:120px;">
+                            </div>
+                            
+                            <label class="small fw-bold text-primary mb-1"><i class="fas fa-hashtag me-1"></i>Purchase শুরুর নম্বর</label>
+                            <div class="d-flex align-items-center gap-2">
+                                <span class="fw-bold text-muted">PUR-</span>
+                                <input type="number" name="purchase_start_no" class="form-control custom-input fw-bold border-primary" value="{{ settings.purchase_start_no or 1 }}" min="1" style="max-width:120px;">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-lg-7">
+                <div class="card settings-card h-100">
+                    <div class="card-header-security d-flex align-items-center">
+                        <i class="fas fa-shield-alt fs-4 me-3"></i>
+                        <h5 class="fw-bold m-0">Admin Security & Recovery</h5>
+                    </div>
+                    <div class="card-body p-4 p-md-5">
+                        <div class="mb-4 bg-light p-3 rounded-4 border">
+                            <label class="form-label-sec mb-2"><i class="fas fa-key me-1"></i> Change Admin Password</label>
+                            <input type="password" name="new_password" class="form-control custom-input" placeholder="Type new password here...">
+                            <small class="text-muted mt-2 fw-bold d-block"><i class="fas fa-exclamation-circle text-warning me-1"></i> Leave this blank if you don't want to change your current password.</small>
+                        </div>
+                        <hr class="my-4" style="border-color: #e3e6f0; border-width: 2px;">
+                        <div class="row g-4">
+                            <div class="col-12">
+                                <h6 class="fw-bold text-dark mb-1"><i class="fas fa-user-lock text-warning me-2"></i> Account Recovery Setup</h6>
+                                <small class="text-muted">Set up a secret question in case you forget your admin password.</small>
+                            </div>
+                            <div class="col-md-12">
+                                <label class="form-label-sec mb-2"><i class="fas fa-question-circle me-1"></i> Secret Question</label>
+                                <input type="text" name="sec_q" class="form-control custom-input" value="{{ admin.sec_q if admin else '' }}" placeholder="e.g. What is the name of your first pet?">
+                            </div>
+                            <div class="col-md-12">
+                                <label class="form-label-sec mb-2"><i class="fas fa-comment-dots me-1"></i> Secret Answer</label>
+                                <input type="password" name="sec_a" class="form-control custom-input" placeholder="Enter a new secret answer to update it...">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </form>
+
+    <!-- ===== ORDER SOURCES & DELIVERY AREAS ===== -->
+    <div id="order-sources" class="row g-4 mt-2">
+        <div class="col-lg-6">
+            <div class="card settings-card">
+                <div class="card-header-custom d-flex align-items-center">
+                    <i class="fas fa-share-alt fs-4 me-3"></i>
+                    <h5 class="fw-bold m-0">Order Sources</h5>
+                </div>
+                <div class="card-body p-4">
+                    <div class="mb-3">
+                        {% for src in order_sources %}
+                        <div class="d-flex align-items-center justify-content-between bg-light rounded-3 px-3 py-2 mb-2">
+                            <span class="fw-bold"><i class="fas fa-tag text-primary me-2"></i>{{ src.name }}</span>
+                            <form action="/settings/delete_order_source/{{ src.id }}" method="POST" onsubmit="return confirm('Delete this source?')">
+                                <button class="btn btn-sm btn-outline-danger px-2 py-1"><i class="fas fa-trash"></i></button>
+                            </form>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    <form action="/settings/add_order_source" method="POST" class="d-flex gap-2">
+                        <input type="text" name="name" class="form-control custom-input" placeholder="New source name..." required>
+                        <button class="btn btn-primary fw-bold px-3"><i class="fas fa-plus me-1"></i>Add</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div id="delivery-areas" class="col-lg-6">
+            <div class="card settings-card">
+                <div class="card-header-custom d-flex align-items-center">
+                    <i class="fas fa-map-marker-alt fs-4 me-3"></i>
+                    <h5 class="fw-bold m-0">Delivery Areas</h5>
+                </div>
+                <div class="card-body p-4">
+                    <div class="mb-3">
+                        {% for area in delivery_areas %}
+                        <div class="d-flex align-items-center justify-content-between bg-light rounded-3 px-3 py-2 mb-2">
+                            <span class="fw-bold"><i class="fas fa-map-pin text-danger me-2"></i>{{ area.name }} <span class="badge bg-secondary ms-2">৳{{ area.default_charge }}</span></span>
+                            <form action="/settings/delete_delivery_area/{{ area.id }}" method="POST" onsubmit="return confirm('Delete this area?')">
+                                <button class="btn btn-sm btn-outline-danger px-2 py-1"><i class="fas fa-trash"></i></button>
+                            </form>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    <form action="/settings/add_delivery_area" method="POST" class="row g-2">
+                        <div class="col-7"><input type="text" name="name" class="form-control custom-input" placeholder="Area name..." required></div>
+                        <div class="col-3"><input type="number" name="default_charge" class="form-control custom-input" placeholder="Charge" value="60" required></div>
+                        <div class="col-2"><button class="btn btn-primary fw-bold w-100"><i class="fas fa-plus"></i></button></div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== COURIER API ===== -->
+    <div id="courier-api" class="row g-4 mt-2">
+        <div class="col-12">
+            <div class="card settings-card">
+                <div class="card-header-custom d-flex align-items-center">
+                    <i class="fas fa-truck fs-4 me-3"></i>
+                    <h5 class="fw-bold m-0">Courier API Keys — Real Stats দেখান</h5>
+                </div>
+                <div class="card-body p-4">
+                    <div class="alert alert-info small py-2 mb-4">
+                        <b>কীভাবে পাবেন?</b> Steadfast → portal.steadfast.com.bd → API → Key copy করুন।
+                        RedX → redx.com.bd → Developer → API Token
+                    </div>
+                    <div class="row g-3">
+                        {% for c in couriers_list %}
+                        <div class="col-md-6">
+                            <div class="p-3 rounded-3 border">
+                                <div class="fw-bold mb-2"><i class="fas fa-truck-loading text-warning me-2"></i>{{ c.name }}</div>
+                                <form action="/settings/save_courier_api" method="POST" class="d-flex flex-column gap-2">
+                                    <input type="hidden" name="courier_id" value="{{ c.id }}">
+                                    <input type="hidden" name="api_type" value="steadfast">
+                                    <div class="small text-muted mb-1"><i class="fas fa-info-circle me-1"></i>API Key ও Secret Key — <a href="https://portal.packzy.com" target="_blank">portal.packzy.com</a> থেকে নিন</div>
+                                    <div class="input-group input-group-sm mb-1">
+                                        <input type="text" name="api_key" class="form-control fw-bold font-monospace"
+                                               value="{{ c.api_key or '' }}" placeholder="API Key paste করুন...">
+                                    </div>
+                                    <div class="input-group input-group-sm">
+                                        <input type="text" name="api_secret" class="form-control fw-bold font-monospace text-danger"
+                                               value="{{ c.api_secret or '' }}" placeholder="Secret Key paste করুন...">
+                                        <button class="btn btn-primary fw-bold px-3">Save</button>
+                                    </div>
+                                    {% if c.api_key and c.api_secret %}
+                                    <div class="small text-success fw-bold mt-1"><i class="fas fa-check-circle me-1"></i>API & Secret সেট আছে</div>
+                                    {% endif %}
+                              </form>
+                                {% if c.api_key and c.api_secret %}
+                                <button type="button" class="btn btn-outline-success btn-sm fw-bold mt-2 w-100" onclick="testSteadfast()">
+                                    <i class="fas fa-plug me-1"></i> Test Connection
+                                </button>
+                                {% endif %}
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== BD COURIER API ===== -->
+    <div id="bdcourier-api" class="row g-4 mt-2">
+        <div class="col-12">
+            <div class="card settings-card">
+                <div class="card-header-custom d-flex align-items-center" style="background:linear-gradient(135deg,#ff9800,#f57c00);">
+                    <i class="fas fa-search-dollar fs-4 me-3"></i>
+                    <h5 class="fw-bold m-0">BD Courier API (Customer Fraud Check)</h5>
+                </div>
+                <div class="card-body p-4">
+                    <div class="alert alert-warning small py-2 mb-3 text-dark">
+                        <b>কী হবে?</b> Invoice পেজে কাস্টমারের নাম্বার লিখলেই তার আগের ডেলিভারি Success ও Return Ratio অটোমেটিক দেখা যাবে। এতে কুরিয়ার লস বাঁচবে!
+                    </div>
+                    <form action="/settings/save_bdcourier" method="POST" class="d-flex flex-column gap-3">
+                        <div class="input-group">
+                            <span class="input-group-text bg-light fw-bold"><i class="fas fa-key me-1"></i> BD Courier API Key</span>
+                            <input type="text" name="bdcourier_api_key" class="form-control font-monospace"
+                                   value="{{ settings.bdcourier_api_key or '' }}" placeholder="Paste your API Key here...">
+                            <button class="btn btn-warning fw-bold px-4 text-dark">Save Key</button>
+                        </div>
+                        {% if settings.bdcourier_api_key %}
+                        <div class="small text-success fw-bold"><i class="fas fa-check-circle me-1"></i> API Key সেট করা আছে! ইনভয়েস পেজে কাজ করবে।</div>
+                        {% endif %}
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== WHATSAPP API ===== -->
+    <div id="whatsapp" class="row g-4 mt-2">
+        <div class="col-12">
+            <div class="card settings-card">
+                <div class="card-header-custom d-flex align-items-center" style="background:linear-gradient(135deg,#25d366,#128c7e);">
+                    <i class="fab fa-whatsapp fs-4 me-3"></i>
+                    <h5 class="fw-bold m-0">WhatsApp Business API</h5>
+                </div>
+                <div class="card-body p-4">
+                    <div class="row g-4">
+                        <div class="col-md-6">
+                            <div class="alert alert-success small py-2 mb-3">
+                                <b>কী হবে?</b> Customer WhatsApp-এ order দিলে ওই number automatically Invoice page-এ চলে আসবে।
+                            </div>
+                            <form action="/settings/save_whatsapp" method="POST" class="d-flex flex-column gap-3">
+                                <div>
+                                    <label class="small fw-bold text-muted">WhatsApp Access Token</label>
+                                    <input type="text" name="whatsapp_api_key" class="form-control font-monospace"
+                                           value="{{ settings.whatsapp_api_key or '' }}" placeholder="EAAxxxxxxxx...">
+                                </div>
+                                <div>
+                                    <label class="small fw-bold text-muted">Phone Number ID</label>
+                                    <input type="text" name="whatsapp_phone_id" class="form-control font-monospace"
+                                           value="{{ settings.whatsapp_phone_id or '' }}" placeholder="1234567890123">
+                                </div>
+                                <button class="btn btn-success fw-bold"><i class="fab fa-whatsapp me-2"></i>Save WhatsApp Settings</button>
+                            </form>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="p-3 rounded-3" style="background:#f0fff4;border:1px solid #c8e6c9;">
+                                <div class="fw-bold mb-2"><i class="fas fa-link me-2 text-success"></i>Webhook URL (Meta-তে দিন)</div>
+                                <div class="font-monospace small p-2 bg-white rounded border mb-2" id="webhookUrl">
+                                    {{ request.host_url }}api/whatsapp/webhook
+                                </div>
+                                <button class="btn btn-sm btn-outline-success" onclick="copyWebhook()">
+                                    <i class="fas fa-copy me-1"></i>Copy URL
+                                </button>
+                                <div class="mt-3 small">
+                                    <b>Verify Token:</b>
+                                    <code class="ms-1">pagla_erp_whatsapp_verify</code>
+                                </div>
+                                <div class="small text-muted mt-3">
+                                    <b>কীভাবে সেট করবেন:</b><br>
+                                    Meta for Developers → WhatsApp → Configuration → Webhook → এই URL দিন
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== TERMS & CONDITIONS ===== -->
+    <div class="row g-4 mt-1">
+        <div class="col-12">
+            <div class="card settings-card">
+                <div class="card-header-custom d-flex align-items-center">
+                    <i class="fas fa-file-contract fs-4 me-3"></i>
+                    <h5 class="fw-bold m-0">Terms & Conditions</h5>
+                </div>
+                <div class="card-body p-4">
+                    <p class="text-muted small mb-3">Invoice create page-এর নিচে যে Terms & Conditions দেখাবে তা এখানে লিখুন।</p>
+                    <form action="/settings" method="POST" enctype="multipart/form-data" id="termsForm">
+                        <input type="hidden" name="shop_name" value="{{ settings.shop_name }}">
+                        <input type="hidden" name="current_logo" value="{{ settings.logo_url }}">
+                        <!-- ✅ FIX: Missing fields যোগ — Terms save করলে invoice নম্বর মুছবে না -->
+                        <input type="hidden" name="invoice_start_no" value="{{ settings.invoice_start_no or 101 }}">
+                        <input type="hidden" name="purchase_start_no" value="{{ settings.purchase_start_no or 1 }}">
+                        <textarea name="terms_conditions" id="termsTextarea" class="form-control custom-input" rows="6">{{ settings.terms_conditions or '' }}</textarea>
+                        <button type="submit" class="btn save-btn fw-bold px-4 py-2 mt-3"><i class="fas fa-save me-2"></i>Save Terms & Conditions</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    
+    
+    <!-- ===== BACKUP & RESTORE ===== -->
+    <div class="row g-4 mt-1">
+        <div class="col-12">
+            <div class="card settings-card">
+                <div class="card-header-custom d-flex align-items-center">
+                    <i class="fas fa-database fs-4 me-3"></i>
+                    <h5 class="fw-bold m-0">Backup & Restore</h5>
+                </div>
+                <div class="card-body p-4">
+                    <div class="row g-4">
+                        <div class="col-md-6">
+                            <div class="p-4 rounded-3" style="background:#e8f5e9;border:1px solid #c8e6c9;">
+                                <div class="fw-bold fs-6 mb-2"><i class="fas fa-download text-success me-2"></i>Backup নামান</div>
+                                <p class="small text-muted mb-3">সব invoice, product, customer, wallet — সব কিছু একটা .db file-এ। Phone বা PC-তে safe রাখুন।</p>
+                                <a href="/backup/download" class="btn btn-success fw-bold w-100 py-2">
+                                    <i class="fas fa-download me-2"></i>Download Backup (.db)
+                                </a>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="p-4 rounded-3" style="background:#fff3e0;border:1px solid #ffe0b2;">
+                                <div class="fw-bold fs-6 mb-2"><i class="fas fa-upload text-warning me-2"></i>Backup থেকে Restore করুন</div>
+                                <p class="small text-muted mb-3">⚠️ এটা করলে <b>বর্তমান সব data মুছে যাবে</b> এবং backup-এর data ফিরে আসবে।</p>
+                                
+                                <!-- 🔴 FIXED RESTORE FORM -->
+                                <form action="/backup/restore" method="POST" enctype="multipart/form-data">
+                                    <div class="mb-2">
+                                        <input type="file" name="backup_file" accept=".db" class="form-control fw-bold border-warning" required>
+                                    </div>
+                                    <button type="submit" class="btn btn-warning fw-bold w-100 py-2 text-dark shadow-sm" onclick="return confirm('⚠️ সতর্কতা!\n\nবর্তমান সব data মুছে যাবে।\nআপনি কি নিশ্চিত restore করতে চান?');">
+                                        <i class="fas fa-upload me-2"></i>Restore করুন
+                                    </button>
+                                </form>
+                                
+                            </div>
+                        </div>
+                    </div>
+                    <!-- ☁️ Cloud Backup Section -->
+                    <div class="row g-4 mt-1">
+                        <div class="col-12">
+                            <div class="p-4 rounded-3" style="background:#e3f2fd;border:1px solid #90caf9;">
+                                <div class="d-flex align-items-center justify-content-between mb-2 flex-wrap gap-2">
+                                    <div class="fw-bold fs-6">
+                                        <i class="fas fa-cloud-upload-alt text-primary me-2"></i>GitHub Cloud Backup
+                                    </div>
+                                    <span id="backup-badge" class="badge bg-success px-3 py-2">লোড হচ্ছে...</span>
+                                </div>
+                                <p class="small text-muted mb-3">
+                                    ☁️ Data GitHub-এ safe রাখুন। দিনে সর্বোচ্চ <b>২ বার</b> manual backup দিতে পারবেন।
+                                </p>
+                                <form action="/settings/manual_cloud_backup" method="POST" onsubmit="return confirmBackup()">
+                                    <button type="submit" id="backup-btn" class="btn btn-primary fw-bold w-100 py-2">
+                                        <i class="fas fa-cloud-upload-alt me-2"></i>এখনই Cloud Backup করুন
+                                    </button>
+                                </form>
+                                <small id="backup-info" class="text-muted d-block mt-2 text-center"></small>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 🔔 Auto Update Check Card -->
+                    <div id="update-card" class="mt-3 p-4 rounded-3" style="background:#f3e5f5;border:1px solid #ce93d8;display:none;">
+                        <div class="d-flex align-items-center justify-content-between mb-2">
+                            <div class="fw-bold fs-6"><i class="fas fa-bell text-purple me-2" style="color:#7b1fa2;"></i>নতুন আপডেট পাওয়া গেছে!</div>
+                            <span id="update-version-badge" class="badge px-3 py-2" style="background:#7b1fa2;font-size:12px;"></span>
+                        </div>
+                        <p id="update-message" class="small text-muted mb-3"></p>
+                        <button onclick="installUpdate()" id="install-btn" class="btn fw-bold w-100 py-2" style="background:#7b1fa2;color:white;">
+                            <i class="fas fa-download me-2"></i>এখনই আপডেট Install করুন
+                        </button>
+                    </div>
+
+                    <!-- ✅ Up to date card -->
+                    <div id="uptodate-card" class="mt-3 p-3 rounded-3 text-center" style="background:#e8f5e9;border:1px solid #a5d6a7;display:none;">
+                        <i class="fas fa-check-circle text-success me-2"></i>
+                        <span class="fw-bold text-success small" id="uptodate-msg">সফটওয়্যার সর্বশেষ version এ আছে</span>
+                    </div>
+
+                    <!-- Check Update Button -->
+                    <div class="mt-3">
+                        <button onclick="checkForUpdate()" id="check-update-btn" class="btn btn-outline-primary fw-bold w-100 py-2">
+                            <i class="fas fa-sync-alt me-2"></i>আপডেট চেক করুন
+                        </button>
+                    </div>
+
+                    <div class="mt-2">
+                        <a href="/update" class="btn btn-outline-secondary fw-bold w-100 py-2">
+                            <i class="fas fa-cloud-upload-alt me-2"></i>Manual Zip Upload করুন
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div>
+<!-- 🌐 ONLINE ACCESS (NGROK) -->
+<div class="card shadow mb-4">
+    <div class="card-header-custom d-flex align-items-center" style="background: linear-gradient(135deg, #6f42c1, #4a2c8a);">
+        <i class="fas fa-globe fs-4 me-3"></i>
+        <div><h5 class="mb-0">🌐 Online Access (Ngrok)</h5>
+        <small>Staff রা যেকোনো জায়গা থেকে ERP access করতে পারবে</small></div>
+    </div>
+    <div class="card-body">
+        <form action="/settings/save_ngrok" method="POST" class="mb-4">
+            <div class="row g-3">
+                <div class="col-md-6">
+                    <label class="form-label fw-bold">Ngrok Auth Token</label>
+                    <input type="text" name="ngrok_token" class="form-control" 
+                        value="{{ settings.ngrok_token or '' }}" 
+                        placeholder="2abc123xyz_আপনার_token...">
+                    <small class="text-muted">ngrok.com → Dashboard → Your Authtoken</small>
+                </div>
+                <div class="col-md-6">
+                    <label class="form-label fw-bold">Static Domain (Optional)</label>
+                    <input type="text" name="ngrok_domain" class="form-control" 
+                        value="{{ settings.ngrok_domain or '' }}" 
+                        placeholder="yourname.ngrok-free.app">
+                    <small class="text-muted">ngrok.com → Dashboard → Domains → Free domain</small>
+                </div>
+            </div>
+            <button type="submit" class="btn btn-primary mt-3">💾 Save Token & Domain</button>
+        </form>
+
+        <hr>
+        <div class="d-flex align-items-center gap-3 flex-wrap">
+            <button class="btn btn-success btn-lg" onclick="startNgrok()">
+                <i class="fas fa-play me-2"></i>Start Online Access
+            </button>
+            <button class="btn btn-danger btn-lg" onclick="stopNgrok()">
+                <i class="fas fa-stop me-2"></i>Stop
+            </button>
+        </div>
+        <div id="ngrokStatus" class="mt-3"></div>
+    </div>
+</div>
+
+<script>
+// HTTP (LAN IP) এর জন্য Copy Fallback
+function copyLinkFallback(linkUrl) {
+    if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(linkUrl).then(() => alert('✅ Link Copied!'));
+    } else {
+        // HTTP বা IP address এর জন্য পুরনো কপি মেথড
+        let tempInput = document.createElement("input");
+        tempInput.value = linkUrl;
+        document.body.appendChild(tempInput);
+        tempInput.select();
+        try {
+            document.execCommand("copy");
+            alert('✅ Link Copied!');
+        } catch (err) {
+            alert('❌ Copy failed. Please copy manually.');
+        }
+        document.body.removeChild(tempInput);
+    }
+}
+
+function startNgrok() {
+    document.getElementById('ngrokStatus').innerHTML = '<div class="alert alert-info">⏳ Connecting...</div>';
+    fetch('/api/ngrok/start', {method:'POST'})
+    .then(r => r.json())
+    .then(d => {
+        if(d.status === 'ok') {
+            document.getElementById('ngrokStatus').innerHTML = `
+                <div class="alert alert-success">
+                    ✅ <strong>Online! Link:</strong> 
+                    <a href="${d.url}" target="_blank">${d.url}</a>
+                    <button type="button" class="btn btn-sm btn-outline-dark ms-2" onclick="copyLinkFallback('${d.url}')">📋 Copy</button>
+                    <br><small class="text-muted">এই link টা staff দের WhatsApp এ দিন</small>
+                </div>`;
+        } else {
+            document.getElementById('ngrokStatus').innerHTML = `<div class="alert alert-danger">❌ ${d.message}</div>`;
+        }
+    });
+}
+
+function stopNgrok() {
+    fetch('/api/ngrok/stop', {method:'POST'})
+    .then(r => r.json())
+    .then(d => {
+        document.getElementById('ngrokStatus').innerHTML = '<div class="alert alert-warning">🔴 Online Access বন্ধ করা হয়েছে।</div>';
+    });
+}
+
+// Page load e status check
+fetch('/api/ngrok/status').then(r=>r.json()).then(d=>{
+    if(d.status==='running') {
+        document.getElementById('ngrokStatus').innerHTML = `
+            <div class="alert alert-success">
+                ✅ <strong>Online! Link:</strong> 
+                <a href="${d.url}" target="_blank">${d.url}</a>
+                <button type="button" class="btn btn-sm btn-outline-dark ms-2" onclick="copyLinkFallback('${d.url}')">📋 Copy</button>
+                <br><small class="text-muted">এই link টা staff দের WhatsApp এ দিন</small>
+            </div>`;
+    }
+});
+</script>
+<!-- Delete User Hidden Form -->
+<form id="deleteUserForm" action="/settings/roles" method="POST" style="display:none;">
+    <input type="hidden" name="action" value="delete_user">
+    <input type="hidden" name="user_id" id="deleteUserId">
+</form>
+
+<script>
+    function previewImage(event) {
+        var reader = new FileReader();
+        reader.onload = function(){
+            document.getElementById('profilePreview').src = reader.result;
+        };
+        reader.readAsDataURL(event.target.files[0]);
+    }
+    function copyWebhook() {
+        const text = document.getElementById('webhookUrl').innerText.trim();
+        navigator.clipboard.writeText(text).then(() => alert('✅ Webhook URL copied!'));
+    }
+    function deleteUser(uid, uname) {
+        if (confirm(`"${uname}" কে সত্যিই delete করবো? এই user এর সব permission মুছে যাবে!`)) {
+            document.getElementById('deleteUserId').value = uid;
+            document.getElementById('deleteUserForm').submit();
+        }
+    }
+</script>
+<script>
+function testSteadfast() {
+    fetch('/api/check_steadfast_balance', {method:'POST'})
+    .then(r => r.json())
+    .then(d => alert(d.message))
+    .catch(() => alert('❌ Connection Error!'));
+}
+</script>
+{% endblock %}

@@ -1,0 +1,571 @@
+﻿{% extends 'base.html' %}
+{% block content %}
+<style>
+    .custom-card { border-left: 4px solid; border-radius: 10px; box-shadow: 0 4px 10px rgba(0,0,0,0.05); }
+    .border-red { border-left-color: #e83e8c; }
+    .border-blue { border-left-color: #1155cc; }
+    .border-success { border-left-color: #28a745; }
+    .cust-info { font-size: 13px; line-height: 1.3; }
+</style>
+
+<div class="container-fluid mt-4 mb-5">
+    <h3 class="fw-bold mb-4 text-dark"><i class="fas fa-exchange-alt text-primary me-2"></i>Smart Return & Exchange</h3>
+    
+    <ul class="nav nav-tabs mb-4 border-0" id="myTab" role="tablist">
+      <li class="nav-item"><button class="nav-link active fw-bold text-danger fs-5 border-0" data-bs-toggle="tab" data-bs-target="#return"><i class="fas fa-undo me-2"></i>Product Return</button></li>
+      <li class="nav-item"><button class="nav-link fw-bold text-primary fs-5 border-0" data-bs-toggle="tab" data-bs-target="#exchange"><i class="fas fa-exchange-alt me-2"></i>Product Exchange</button></li>
+      <li class="nav-item"><button class="nav-link fw-bold text-success fs-5 border-0" data-bs-toggle="tab" data-bs-target="#history"><i class="fas fa-history me-2"></i>History Log (Undo)</button></li>
+    </ul>
+
+    <div class="tab-content">
+        <!-- Return Form -->
+        <div class="tab-pane fade show active" id="return">
+            <div class="card custom-card border-red p-4 mb-4 bg-white">
+                <form action="/return_exchange" method="POST" id="returnForm">
+                    <input type="hidden" name="action_type" value="return">
+                    <div class="row g-3 align-items-end mb-4">
+                        <div class="col-md-3">
+                            <label class="small fw-bold">Enter Invoice No</label>
+                            <input type="text" name="invoice_no" class="form-control border-danger fw-bold" placeholder="INV-XXXXX" onblur="fetchReturnItems(this.value)" required autocomplete="off">
+                        </div>
+                        <div class="col-md-3"><label class="small fw-bold text-muted">Customer Name</label><input type="text" id="ret_cname" class="form-control bg-light fw-bold" readonly></div>
+                        <div class="col-md-4"><label class="small fw-bold text-muted">Mobile & Address</label><input type="text" id="ret_address" class="form-control bg-light small" readonly></div>
+                        <div class="col-md-2"><label class="small fw-bold text-muted">Courier Info</label><input type="text" id="ret_courier_info" class="form-control bg-light" readonly></div>
+                    </div>
+                    
+                    <h6 class="fw-bold text-danger border-bottom pb-2">Items to Return</h6>
+                    <table class="table table-bordered align-middle text-center">
+                        <thead class="bg-light"><tr><th class="text-start">Item Name</th><th>Price</th><th>Max Qty</th><th>Qty to Return</th></tr></thead>
+                        <tbody id="ret_items_tbody"><tr><td colspan="4" class="text-muted">Enter invoice number to fetch items...</td></tr></tbody>
+                    </table>
+                    
+                    <div class="row g-3 mt-3">
+                        <div class="col-md-6" id="ret_charge_box" style="display:none;">
+                            <div class="p-3 rounded-3 border border-danger" style="background:#fff5f5;">
+                                <div class="fw-bold text-danger mb-1"><i class="fas fa-lock me-2"></i>Courier Charge — ফেরত পাবেন না</div>
+                                <div id="ret_charge_amount" class="fw-bold text-danger fs-5">৳ 0</div>
+                            </div>
+                        </div>
+                        <div class="col-md-3"><label class="small fw-bold">Refund Amount (৳)</label><input type="number" name="refund_amount" class="form-control fw-bold border-danger text-danger" value="0"></div>
+                        <div class="col-md-3"><label class="small fw-bold">Refund Wallet</label><select name="wallet_used" class="form-select">{% for w in wallets %}<option value="{{ w.name }}">{{ w.name }}</option>{% endfor %}</select></div>
+                        <div class="col-md-9"><label class="small fw-bold">Reason for return</label><input type="text" name="reason" class="form-control" placeholder="e.g. Defective, Bounced etc."></div>
+                        <div class="col-md-3 d-flex align-items-end"><button class="btn btn-danger w-100 fw-bold shadow-sm" id="ret_btn" disabled><i class="fas fa-check-circle me-2"></i>Process Return</button></div>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- Exchange Form -->
+        <div class="tab-pane fade" id="exchange">
+            <div class="card custom-card border-blue p-4 mb-4 bg-white">
+                <form action="/return_exchange" method="POST" id="exchangeForm">
+                    <input type="hidden" name="action_type" value="exchange">
+                    <div class="row g-3 mb-4">
+                        <div class="col-md-3">
+                            <label class="small fw-bold text-primary">Enter Invoice No</label>
+                            <input type="text" name="invoice_no" class="form-control border-primary fw-bold" placeholder="INV-XXXXX" onblur="fetchExchangeItems(this.value)" required autocomplete="off">
+                        </div>
+                        <div class="col-md-3"><label class="small fw-bold text-muted">Customer Name</label><input type="text" id="exc_cname" class="form-control bg-light fw-bold" readonly></div>
+                        <div class="col-md-6"><label class="small fw-bold text-muted">Mobile & Address</label><input type="text" id="exc_address" class="form-control bg-light small" readonly></div>
+                    </div>
+                    
+                    <h6 class="fw-bold text-danger border-bottom pb-2"><i class="fas fa-undo me-2"></i>Items Returning</h6>
+                    <table class="table table-bordered align-middle mb-4 text-center">
+                        <thead class="bg-light"><tr><th class="text-start">Item Name</th><th>Unit Price</th><th>Bought Qty</th><th>Qty to Return</th><th class="text-end">Return Value (৳)</th></tr></thead>
+                        <tbody id="exc_ret_items_tbody"><tr><td colspan="5" class="text-muted">Enter invoice number...</td></tr></tbody>
+                    </table>
+                    
+                    <div class="d-flex justify-content-between border-bottom pb-2 mb-3">
+                        <h6 class="fw-bold text-success m-0"><i class="fas fa-plus-circle me-2"></i>New Items (Exchange Given)</h6>
+                        <button type="button" class="btn btn-sm btn-outline-success fw-bold" onclick="addExcRow()">+ Add Row</button>
+                    </div>
+                    <table class="table table-bordered align-middle text-center">
+                        <thead class="bg-light">
+                            <tr>
+                                <th class="text-start" style="width: 25%;">Search Product</th>
+                                <th style="width: 15%;">Color</th>
+                                <th style="width: 15%;">Size</th>
+                                <th>Price</th>
+                                <th>Qty</th>
+                                <th class="text-end">Total (৳)</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody id="exc_new_items_tbody">
+                            <!-- JS দিয়ে ডাইনামিক রো অ্যাড হবে -->
+                        </tbody>
+                    </table>
+                    
+                    <div class="row g-3 mt-3 bg-light p-3 rounded border">
+                        <div class="col-md-4">
+                            <label class="small fw-bold text-warning">New Delivery Charge</label>
+                            <div class="input-group">
+                                <input type="number" name="new_charge" id="exc_new_charge" class="form-control fw-bold border-warning" value="0" oninput="calculateExchange()">
+                                <select name="new_courier" class="form-select border-warning">{% for c in global_couriers %}<option value="{{ c }}" {% if 'steadfast' in c|lower %}selected{% endif %}>{{ c }}</option>{% endfor %}</select>
+                            </div>
+                        </div>
+                        <div class="col-md-8 text-end">
+                            <h5 class="fw-bold m-0 mt-1">Total Return: <span class="text-danger" id="lbl_ret_val">৳ 0</span></h5>
+                            <h5 class="fw-bold m-0">Total New: <span class="text-success" id="lbl_new_val">৳ 0</span></h5>
+                            <hr class="my-2"><h4 class="fw-bold text-primary m-0" id="lbl_net_diff">Net Adjustment: ৳ 0</h4>
+                        </div>
+                    </div>
+                    <div class="row g-3 mt-3">
+                        <div class="col-md-4"><label class="small fw-bold">Actual Cash Adjusted (৳)</label><input type="number" name="payment_adjust" id="exc_adj_amt" class="form-control fw-bold" value="0"></div>
+                        <div class="col-md-2"><label class="small fw-bold">Action</label><select name="adjust_type" id="exc_adj_type" class="form-select fw-bold"><option value="receive">We Receive Cash</option><option value="pay">We Refund Cash</option></select></div>
+                        <div class="col-md-3"><label class="small fw-bold">Cash Wallet</label><select name="wallet_used" class="form-select">{% for w in wallets %}<option value="{{ w.name }}">{{ w.name }}</option>{% endfor %}</select></div>
+                        <div class="col-md-3 d-flex align-items-end"><button class="btn btn-primary w-100 fw-bold shadow-sm" id="exc_btn" disabled><i class="fas fa-print me-2"></i>Process & Print</button></div>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- History Log & Undo -->
+        <div class="tab-pane fade" id="history">
+            <div class="card custom-card border-success p-4 mb-4 bg-white">
+                <div class="row g-2 mb-4 bg-light p-3 rounded border">
+                    <div class="col-md-4"><input type="text" id="hsearch" class="form-control border-success fw-bold" placeholder="🔍 Search Invoice, Name, Mobile or Address..." onkeyup="filterHistory()"></div>
+                    <div class="col-md-3"><input type="date" id="hstart" class="form-control border-success fw-bold" onchange="filterHistory()"></div>
+                    <div class="col-md-3"><input type="date" id="hend" class="form-control border-success fw-bold" onchange="filterHistory()"></div>
+                    <div class="col-md-2 d-grid"><button class="btn btn-outline-success fw-bold" onclick="resetHistory()"><i class="fas fa-sync-alt"></i> Reset</button></div>
+                </div>
+
+                <h5 class="fw-bold text-danger mb-3"><i class="fas fa-undo me-2"></i>Return History</h5>
+                <div class="table-responsive mb-4">
+                    <table class="table table-bordered align-middle text-center" id="ret_history_table">
+                        <thead class="bg-light"><tr><th>Date</th><th>Invoice No</th><th class="text-start">Customer Details</th><th>Returned Item</th><th>Qty</th><th>Refund</th><th>Action</th></tr></thead>
+                        <tbody>
+                            {% for r in returns %}
+                            <tr>
+                                <td>{{ r.date.split()[0] }}</td>
+                                <td><span class="badge bg-danger">{{ r.invoice_no }}</span></td>
+                                <td class="text-start cust-info">
+                                    <b class="text-dark fs-6">{{ r.customer_name }}</b><br>
+                                    <span class="text-muted fw-bold"><i class="fas fa-phone-alt me-1 text-primary"></i>{{ r.mobile }}</span><br>
+                                    <span class="text-muted"><i class="fas fa-map-marker-alt me-1 text-danger"></i>{{ r.address }}</span>
+                                </td>
+                                <td>{{ r.item_name }}</td>
+                                <td>{{ r.qty }}</td>
+                                <td class="fw-bold text-danger">৳ {{ r.refund_amount }}</td>
+                                <td>
+                                    <!-- 🔴 Return Undo Button -->
+                                    <form action="/return/undo/{{ r.id }}" method="POST" onsubmit="return confirm('⚠️ আপনি কি নিশ্চিত যে এই রিটার্নটি বাতিল (Undo) করতে চান?\nস্টক এবং ইনভয়েস আগের অবস্থায় ফিরে যাবে।');">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger fw-bold shadow-sm" title="Undo Return">
+                                            <i class="fas fa-undo-alt me-1"></i> Undo
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                            {% else %}<tr><td colspan="7" class="text-muted">No return history</td></tr>{% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+                <h5 class="fw-bold text-primary mb-3 mt-4"><i class="fas fa-exchange-alt me-2"></i>Exchange History</h5>
+                <div class="table-responsive mb-4">
+                    <table class="table table-bordered align-middle text-center" id="exc_history_table">
+                        <thead class="bg-light"><tr><th>Date</th><th>Invoice No</th><th class="text-start">Customer Details</th><th>Returned Item</th><th>New Item</th><th>Adjusted Cash</th><th>Action</th></tr></thead>
+                        <tbody>
+                            {% for e in exchanges %}
+                            <tr>
+                                <td>{{ e.date.split()[0] }}</td>
+                                <td><span class="badge bg-primary">{{ e.invoice_no }}</span></td>
+                                <td class="text-start cust-info">
+                                    <b class="text-dark fs-6">{{ e.customer_name }}</b><br>
+                                    <span class="text-muted fw-bold"><i class="fas fa-phone-alt me-1 text-primary"></i>{{ e.mobile }}</span><br>
+                                    <span class="text-muted"><i class="fas fa-map-marker-alt me-1 text-danger"></i>{{ e.address }}</span>
+                                </td>
+                                <td><span class="text-danger fw-bold">{{ e.return_item }} <br><small>Qty: {{ e.return_qty }}</small></span></td>
+                                <td><span class="text-success fw-bold">{{ e.new_item }} <br><small>Qty: {{ e.new_qty }}</small></span></td>
+                                <td class="fw-bold">{% if e.payment_adjust > 0 %}<span class="text-success">+ ৳ {{ e.payment_adjust }}</span>{% else %}<span class="text-danger">- ৳ {{ e.payment_adjust|abs }}</span>{% endif %}</td>
+                                <td>
+                                    <!-- 🔴 Exchange Undo Button -->
+                                    <form action="/exchange/undo/{{ e.id }}" method="POST" onsubmit="return confirm('⚠️ আপনি কি নিশ্চিত যে এই এক্সচেঞ্জটি বাতিল (Undo) করতে চান?\nস্টক এবং ইনভয়েস আগের অবস্থায় ফিরে যাবে।');">
+                                        <button type="submit" class="btn btn-sm btn-outline-danger fw-bold shadow-sm" title="Undo Exchange">
+                                            <i class="fas fa-undo-alt me-1"></i> Undo
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                            {% else %}<tr><td colspan="7" class="text-muted">No exchange history</td></tr>{% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    function filterHistory() {
+        let s = document.getElementById('hsearch').value.toLowerCase();
+        let start = document.getElementById('hstart').value;
+        let end = document.getElementById('hend').value;
+
+        let rRows = document.querySelectorAll('#ret_history_table tbody tr');
+        rRows.forEach(row => {
+            if(row.cells.length === 1) return;
+            let txt = row.innerText.toLowerCase();
+            let date = row.cells[0].innerText.trim();
+            let show = txt.includes(s);
+            if(start && date < start) show = false;
+            if(end && date > end) show = false;
+            row.style.display = show ? '' : 'none';
+        });
+
+        let eRows = document.querySelectorAll('#exc_history_table tbody tr');
+        eRows.forEach(row => {
+            if(row.cells.length === 1) return;
+            let txt = row.innerText.toLowerCase();
+            let date = row.cells[0].innerText.trim();
+            let show = txt.includes(s);
+            if(start && date < start) show = false;
+            if(end && date > end) show = false;
+            row.style.display = show ? '' : 'none';
+        });
+    }
+
+    function resetHistory() {
+        document.getElementById('hsearch').value = '';
+        document.getElementById('hstart').value = '';
+        document.getElementById('hend').value = '';
+        filterHistory();
+    }
+
+    // 🔴 FETCH RETURN LOGIC (Auto Quantity Checkbox Logic Added)
+    function fetchReturnItems(inv) {
+        if(inv.length < 4) return;
+        fetch('/api/get_invoice_data?invoice_no=' + inv + '&action=return').then(r => r.json()).then(data => {
+            if(data.status === 'ok') {
+                document.getElementById('ret_cname').value = data.customer_name;
+                document.getElementById('ret_address').value = data.mobile + " | " + data.address;
+                document.getElementById('ret_courier_info').value = `${data.courier_source} (৳${data.courier_charge})`;
+                
+                let tbody = '';
+                data.items.forEach((i, idx) => {
+                    tbody += `<tr>
+                        <td class="text-start">
+                            <label class="cursor-pointer">
+                                <input type="checkbox" id="ret_check_${idx}" onchange="toggleReturnQty(this, ${idx})" class="me-2 form-check-input border-danger">
+                                <input type="hidden" name="return_item_code[]" value="${i.item_code}" disabled id="ret_code_${idx}">
+                                <span class="fw-bold">${i.item_name}</span>
+                            </label>
+                        </td>
+                        <td><input type="hidden" name="ret_price[]" value="${i.price}">৳ ${i.price}</td>
+                        <td>${i.qty}</td>
+                        <td><input type="number" name="return_item_qty[]" id="ret_q_${idx}" class="form-control form-control-sm border-danger text-center mx-auto" style="width:80px;" max="${i.qty}" min="0" value="0" oninput="autoCheckReturn(${idx})"></td>
+                    </tr>`;
+                });
+                document.getElementById('ret_items_tbody').innerHTML = tbody;
+                document.getElementById('ret_btn').disabled = false;
+                
+                if(data.courier_charge > 0 && data.courier_source !== 'Shop Pickup') {
+                    document.getElementById('ret_charge_box').style.display = 'block';
+                    document.getElementById('ret_charge_amount').innerText = `৳${data.courier_charge} (এই invoice-এ ছিল)`;
+                } else { document.getElementById('ret_charge_box').style.display = 'none'; }
+            } else {
+                alert("❌ " + data.message);
+                document.getElementById('ret_items_tbody').innerHTML = `<tr><td colspan="4" class="text-danger fw-bold">${data.message}</td></tr>`;
+                document.getElementById('ret_btn').disabled = true;
+            }
+        });
+    }
+
+    function toggleReturnQty(checkbox, idx) {
+        let qtyInput = document.getElementById(`ret_q_${idx}`);
+        let codeInput = document.getElementById(`ret_code_${idx}`);
+        if (checkbox.checked) {
+            codeInput.disabled = false; qtyInput.value = 1;
+        } else {
+            codeInput.disabled = true; qtyInput.value = 0;
+        }
+    }
+
+    function autoCheckReturn(idx) {
+        let qty = parseInt(document.getElementById(`ret_q_${idx}`).value) || 0;
+        let cb = document.getElementById(`ret_check_${idx}`);
+        let codeInput = document.getElementById(`ret_code_${idx}`);
+        if(qty > 0) {
+            cb.checked = true; codeInput.disabled = false;
+        } else {
+            cb.checked = false; codeInput.disabled = true;
+        }
+    }
+
+    // 🔴 FETCH EXCHANGE LOGIC (Auto Radio Select Logic Added)
+    function fetchExchangeItems(inv) {
+        if(inv.length < 4) return;
+        fetch('/api/get_invoice_data?invoice_no=' + inv + '&action=exchange').then(r => r.json()).then(data => {
+            if(data.status === 'ok') {
+                document.getElementById('exc_cname').value = data.customer_name;
+                document.getElementById('exc_address').value = data.mobile + " | " + data.address;
+                
+                let tbody = '';
+                data.items.forEach((i, idx) => {
+                    tbody += `<tr>
+                        <td class="text-start">
+                            <label class="cursor-pointer">
+                                <input type="radio" name="exchange_return_code" id="exc_radio_${idx}" value="${i.item_code}" onchange="activateReturnQty(${idx}, false)" class="me-2" required>
+                                <span class="fw-bold">${i.item_name}</span>
+                            </label>
+                        </td>
+                        <td>
+                            <input type="hidden" id="exc_ret_p_${idx}" value="${i.price}">
+                            ৳ ${i.price}
+                        </td>
+                        <td>${i.qty}</td>
+                        <td>
+                            <input type="number" name="exchange_return_qty" id="exc_ret_q_${idx}" class="form-control form-control-sm border-danger exc-ret-input text-center mx-auto" style="width:80px;" max="${i.qty}" min="0" value="0" oninput="autoRadioExchange(${idx})">
+                        </td>
+                        <td class="text-end fw-bold text-danger" id="exc_ret_tot_${idx}">৳ 0</td>
+                    </tr>`;
+                });
+                document.getElementById('exc_ret_items_tbody').innerHTML = tbody;
+                document.getElementById('exc_btn').disabled = false;
+                calculateExchange();
+            } else {
+                alert("❌ " + data.message);
+                document.getElementById('exc_ret_items_tbody').innerHTML = `<tr><td colspan="5" class="text-danger fw-bold">${data.message}</td></tr>`;
+                document.getElementById('exc_btn').disabled = true;
+            }
+        });
+    }
+
+    function autoRadioExchange(idx) {
+        let qty = parseInt(document.getElementById(`exc_ret_q_${idx}`).value) || 0;
+        if (qty > 0) {
+            document.getElementById(`exc_radio_${idx}`).checked = true;
+            activateReturnQty(idx, true);
+        } else {
+            document.getElementById(`exc_radio_${idx}`).checked = false;
+            calculateExchange();
+        }
+    }
+
+    function activateReturnQty(idx, fromInput=false) {
+        document.querySelectorAll('.exc-ret-input').forEach(inp => { 
+            if(inp.id !== `exc_ret_q_${idx}`) inp.value = 0; 
+        });
+        document.querySelectorAll('[id^=exc_ret_tot_]').forEach(td => td.innerText = '৳ 0');
+        let targetInput = document.getElementById(`exc_ret_q_${idx}`);
+        if(!fromInput && targetInput.value == 0) targetInput.value = 1;
+        calculateExchange();
+    }
+
+    let searchTimers = new Map();
+
+    // 🔴 Multiple Rows Add Logic (Invoice Style Search Integration)
+    function addExcRow() {
+        let tbody = document.getElementById('exc_new_items_tbody');
+        let tr = document.createElement('tr');
+        tr.innerHTML = `
+            <td class="text-start position-relative">
+                <input type="text" class="form-control form-control-sm border-primary fw-bold text-primary exc-search-name" placeholder="Search product name..." onkeyup="searchProductBase(this)" autocomplete="off">
+                <ul class="list-group position-absolute w-100 shadow-lg rounded-3 border-primary p-1 bg-white exc-autocomplete" style="z-index: 1000; display: none; max-height: 250px; overflow-y: auto; margin-top: 4px; text-align: left;"></ul>
+            </td>
+            <td><select class="form-select form-select-sm border-info fw-bold text-primary exc-color" onchange="filterSizes(this)"><option value="">-Color-</option></select></td>
+            <td>
+                <select class="form-select form-select-sm border-info fw-bold text-success exc-size" onchange="setFinalProduct(this)"><option value="">-Size-</option></select>
+                <input type="hidden" name="new_item_code[]" class="exc-final-code" required>
+            </td>
+            <td><input type="number" name="new_price[]" class="form-control form-control-sm text-center fw-bold exc-new-price text-success" value="0" readonly></td>
+            <td><input type="number" name="new_qty[]" class="form-control form-control-sm border-success text-center mx-auto exc-new-qty" style="width:70px;" value="1" min="1" oninput="calculateExchange()"></td>
+            <td class="text-end fw-bold text-success exc-new-tot fs-5">৳ 0</td>
+            <td><button type="button" class="btn btn-sm btn-outline-danger" onclick="this.closest('tr').remove(); calculateExchange();"><i class="fas fa-trash-alt"></i></button></td>
+        `;
+        tbody.appendChild(tr);
+    }
+
+    // 🔴 Step 1: Search Product (Like Invoice UI)
+    function searchProductBase(inputElem) {
+        let query = inputElem.value.trim();
+        let tr = inputElem.closest('tr');
+        let autocompleteList = tr.querySelector('.exc-autocomplete');
+        
+        if (query.length < 1) {
+            autocompleteList.style.display = 'none';
+            return;
+        }
+
+        clearTimeout(searchTimers.get(inputElem));
+        searchTimers.set(inputElem, setTimeout(() => {
+            fetch('/api/get_product_variants?name=' + encodeURIComponent(query))
+                .then(res => res.json())
+                .then(variants => {
+                    autocompleteList.innerHTML = '';
+                    if (variants.length === 0) {
+                        autocompleteList.innerHTML = '<li class="list-group-item text-danger small py-1 fw-bold border-0">❌ No product found</li>';
+                        autocompleteList.style.display = 'block';
+                        return;
+                    }
+
+                    // Group by base item_name
+                    let grouped = {};
+                    variants.forEach(v => {
+                        let baseName = v.item_name.split('(')[0].trim();
+                        if (!grouped[baseName]) grouped[baseName] = [];
+                        grouped[baseName].push(v);
+                    });
+
+                    for (let name in grouped) {
+                        let bCode = grouped[name][0].item_code.split('-')[0];
+                        let tStock = grouped[name].reduce((s, i) => s + i.stock, 0);
+                        
+                        let li = document.createElement('li');
+                        li.className = 'list-group-item list-group-item-action border-0 border-bottom rounded-2 mb-1 p-2 fw-bold text-dark cursor-pointer';
+                        li.innerHTML = `<i class="fas fa-box text-primary me-2"></i> ${name} <small class="text-danger">(${bCode})</small> <span class="badge bg-success float-end">Stock: ${tStock}</span>`;
+                        li.onclick = function() {
+                            selectBaseProduct(tr, name, grouped[name]);
+                        };
+                        autocompleteList.appendChild(li);
+                    }
+                    autocompleteList.style.display = 'block';
+                }).catch(err => console.error(err));
+        }, 300));
+    }
+
+    // Hide dropdown on outside click
+    document.addEventListener('click', function(e) {
+        document.querySelectorAll('.exc-autocomplete').forEach(box => {
+            if (!box.parentElement.contains(e.target)) box.style.display = 'none';
+        });
+    });
+
+    // 🔴 Step 2: Select Product & Populate Colors
+    function selectBaseProduct(tr, name, variants) {
+        tr.querySelector('.exc-search-name').value = name;
+        tr.querySelector('.exc-search-name').classList.replace('border-primary', 'border-success');
+        tr.querySelector('.exc-autocomplete').style.display = 'none';
+        
+        // Save data to row
+        tr.dataset.variants = JSON.stringify(variants);
+        
+        let colorSelect = tr.querySelector('.exc-color');
+        let sizeSelect = tr.querySelector('.exc-size');
+        
+        sizeSelect.innerHTML = '<option value="">-Size-</option>';
+        tr.querySelector('.exc-final-code').value = '';
+        tr.querySelector('.exc-new-price').value = 0;
+
+        // Get unique colors (treat empty as 'Default')
+        let colors = [...new Set(variants.map(v => v.color ? v.color : 'Default'))];
+        
+        let cOptions = '<option value="">-Color-</option>';
+        colors.forEach(c => {
+            cOptions += `<option value="${c}">${c}</option>`;
+        });
+        colorSelect.innerHTML = cOptions;
+
+        // Auto-select if only 1 color exists (Like "Default")
+        if (colors.length === 1) {
+            colorSelect.value = colors[0];
+            filterSizes(colorSelect);
+        }
+        calculateExchange();
+    }
+
+    // 🔴 Step 3: Select Color & Populate Sizes
+    function filterSizes(colorSelect) {
+        let tr = colorSelect.closest('tr');
+        let variants = JSON.parse(tr.dataset.variants || '[]');
+        let selectedColor = colorSelect.value;
+        let sizeSelect = tr.querySelector('.exc-size');
+        
+        tr.querySelector('.exc-final-code').value = '';
+        tr.querySelector('.exc-new-price').value = 0;
+
+        if (!selectedColor) {
+            sizeSelect.innerHTML = '<option value="">-Size-</option>';
+            calculateExchange();
+            return;
+        }
+
+        // Filter variants by color
+        let filtered = variants.filter(v => (v.color ? v.color : 'Default') === selectedColor);
+        let sizes = [...new Set(filtered.map(v => v.size ? v.size : 'Default'))];
+
+        let sOptions = '<option value="">-Size-</option>';
+        sizes.forEach(s => {
+            let stockMatch = filtered.find(v => (v.size ? v.size : 'Default') === s);
+            let stock = stockMatch ? stockMatch.stock : 0;
+            sOptions += `<option value="${s}">${s} (Stock: ${stock})</option>`;
+        });
+        sizeSelect.innerHTML = sOptions;
+
+        // Auto-select if only 1 size exists
+        if (sizes.length === 1) {
+            sizeSelect.value = sizes[0];
+            setFinalProduct(sizeSelect);
+        }
+        calculateExchange();
+    }
+
+    // 🔴 Step 4: Finalize Product Code & Price
+    function setFinalProduct(sizeSelect) {
+        let tr = sizeSelect.closest('tr');
+        let variants = JSON.parse(tr.dataset.variants || '[]');
+        let selectedColor = tr.querySelector('.exc-color').value;
+        let selectedSize = sizeSelect.value;
+        
+        let exactVariant = variants.find(v => 
+            (v.color ? v.color : 'Default') === selectedColor && 
+            (v.size ? v.size : 'Default') === selectedSize
+        );
+        
+        if (exactVariant) {
+            tr.querySelector('.exc-final-code').value = exactVariant.item_code;
+            tr.querySelector('.exc-new-price').value = exactVariant.sell_price;
+        } else {
+            tr.querySelector('.exc-final-code').value = '';
+            tr.querySelector('.exc-new-price').value = 0;
+        }
+        calculateExchange();
+    }
+
+    // પેজ লোড হওয়ার সাথে সাথে ডিফল্টভাবে একটা রো অ্যাড করে দেওয়া
+    document.addEventListener("DOMContentLoaded", function() {
+        addExcRow();
+    });
+
+    function calculateExchange() {
+        let totalRet = 0;
+        document.querySelectorAll('.exc-ret-input:not(:disabled)').forEach((inp) => {
+            let idx = inp.id.split('_')[3];
+            let p = parseFloat(document.getElementById(`exc_ret_p_${idx}`).value) || 0;
+            let q = parseInt(inp.value) || 0;
+            document.getElementById(`exc_ret_tot_${idx}`).innerText = `৳ ${p*q}`;
+            totalRet += (p*q);
+        });
+
+        let totalNew = 0;
+        document.querySelectorAll('#exc_new_items_tbody tr').forEach(tr => {
+            let newP = parseFloat(tr.querySelector('.exc-new-price').value) || 0;
+            let newQ = parseInt(tr.querySelector('.exc-new-qty').value) || 0;
+            tr.querySelector('.exc-new-tot').innerText = `৳ ${newP*newQ}`;
+            totalNew += (newP*newQ);
+        });
+
+        let newCharge = parseFloat(document.getElementById('exc_new_charge').value) || 0;
+        let finalNewVal = totalNew + newCharge;
+        
+        document.getElementById('lbl_ret_val').innerText = `৳ ${totalRet}`;
+        document.getElementById('lbl_new_val').innerText = `৳ ${finalNewVal}`;
+        
+        let diff = finalNewVal - totalRet;
+        let lblNet = document.getElementById('lbl_net_diff');
+        let inpAdj = document.getElementById('exc_adj_amt');
+        let selType = document.getElementById('exc_adj_type');
+        
+        if(diff > 0) { 
+            lblNet.innerHTML = `Customer Pays Us: <span class="text-success">৳ ${diff}</span>`; 
+            inpAdj.value = diff; selType.value = "receive"; 
+        } else if(diff < 0) { 
+            lblNet.innerHTML = `We Refund: <span class="text-danger">৳ ${Math.abs(diff)}</span>`; 
+            inpAdj.value = Math.abs(diff); selType.value = "pay"; 
+        } else { 
+            lblNet.innerHTML = `Settled (No Cash Needed): <span>৳ 0</span>`; 
+            inpAdj.value = 0; 
+        }
+    }
+</script>
+{% endblock %}

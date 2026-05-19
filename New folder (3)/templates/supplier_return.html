@@ -1,0 +1,405 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="container-fluid mb-5 mt-2 px-md-4" style="max-width: 1300px;">
+    <h3 class="fw-bold text-primary mb-4"><i class="fas fa-exchange-alt me-2"></i>Multi-item Supplier Return & Exchange</h3>
+    
+    {% if request.args.get('success') %}
+    <div class="alert alert-success fw-bold py-2 shadow-sm border-0"><i class="fas fa-check-circle me-2"></i>সাপ্লায়ার রিটার্ন সফলভাবে সম্পন্ন হয়েছে!</div>
+    {% endif %}
+    {% if request.args.get('undo_success') %}
+    <div class="alert alert-info fw-bold py-2 shadow-sm border-0"><i class="fas fa-undo me-2"></i>সাপ্লায়ার রিটার্নটি সফলভাবে বাতিল (Undo) করা হয়েছে এবং স্টক আগের অবস্থায় ফিরে গেছে!</div>
+    {% endif %}
+
+    <div class="card border-0 shadow-sm rounded-4 mb-5 border-start border-4 border-primary bg-white">
+        <div class="card-body p-4">
+            <form method="POST" action="/supplier_return" id="supReturnForm">
+                
+                <div class="mb-4 pb-3 border-bottom">
+                    <label class="fw-bold text-dark mb-1"><i class="fas fa-user-tie me-1"></i>Supplier Name <span class="text-danger">*</span></label>
+                    <input list="partiesList" name="party_name" class="form-control border-primary fw-bold" style="max-width: 300px;" value="{{ prefill_party }}" placeholder="Type Supplier Name" required>
+                    <datalist id="partiesList">
+                        {% for p in parties %}<option value="{{ p.party_name }}">{% endfor %}
+                    </datalist>
+                </div>
+
+                <div class="row g-4">
+                    <!-- 🔴 Left Side: Return Item -->
+                    <div class="col-lg-6 border-end pe-lg-4">
+                        <h5 class="fw-bold text-danger mb-3 bg-danger bg-opacity-10 p-2 rounded"><i class="fas fa-arrow-left me-2"></i>1. Items Returning</h5>
+                        
+                        <!-- Return Item Adder -->
+                        <div class="bg-light p-3 rounded-3 border mb-3 shadow-sm">
+                            <div class="position-relative mb-2">
+                                <label class="small fw-bold text-primary">Search Returning Product</label>
+                                <input type="text" class="form-control border-primary fw-bold" placeholder="Search Code/Name..." id="ret_search" onkeyup="searchBaseProduct(this, 'ret')" autocomplete="off">
+                                <ul class="list-group position-absolute w-100 shadow-lg rounded-3 border-primary p-1 bg-white" id="ret_sugg" style="display: none; z-index: 1000; max-height: 200px; overflow-y: auto; margin-top: 4px;"></ul>
+                            </div>
+                            
+                            <div class="row g-2 mb-2">
+                                <div class="col-6"><label class="small fw-bold text-muted">Color</label><select class="form-select border-info" id="ret_color" onchange="filterVariantSizes('ret')"><option value="">-Color-</option></select></div>
+                                <div class="col-6"><label class="small fw-bold text-muted">Size</label><select class="form-select border-info" id="ret_size" onchange="setFinalVariant('ret')"><option value="">-Size-</option></select></div>
+                            </div>
+                            
+                            <div class="row g-2 align-items-end">
+                                <div class="col-4">
+                                    <input type="hidden" id="ret_final_code"><input type="hidden" id="ret_final_name">
+                                    <label class="small fw-bold text-muted">Return Qty</label>
+                                    <input type="number" id="ret_qty" class="form-control text-center fw-bold text-danger" value="1" min="1">
+                                </div>
+                                <div class="col-4">
+                                    <label class="small fw-bold text-muted">Ret. Price ৳</label>
+                                    <input type="number" id="ret_price" class="form-control text-center fw-bold" value="0" step="0.01">
+                                </div>
+                                <div class="col-4">
+                                    <button type="button" class="btn btn-danger w-100 fw-bold shadow-sm" onclick="addToList('ret')"><i class="fas fa-plus me-1"></i> Add List</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Return Table -->
+                        <div class="table-responsive">
+                            <table class="table table-bordered align-middle text-center" id="tbl_ret">
+                                <thead class="table-danger"><tr><th>Code/Name</th><th>Qty</th><th>Price</th><th>Total</th><th></th></tr></thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- 🔴 Right Side: New Item -->
+                    <div class="col-lg-6 ps-lg-4">
+                        <h5 class="fw-bold text-success mb-3 bg-success bg-opacity-10 p-2 rounded"><i class="fas fa-arrow-right me-2"></i>2. New Items Coming</h5>
+                        
+                        <!-- New Item Adder (Like Purchase Page) -->
+                        <div class="bg-light p-3 rounded-3 border mb-3 shadow-sm">
+                            <div class="position-relative mb-2">
+                                <label class="small fw-bold text-success">Search Existing (Auto-fill) <small class="text-muted fw-normal">or type below</small></label>
+                                <input type="text" class="form-control border-success fw-bold" placeholder="Search Code/Name..." id="new_search" onkeyup="searchBaseProduct(this, 'new')" autocomplete="off">
+                                <ul class="list-group position-absolute w-100 shadow-lg rounded-3 border-success p-1 bg-white" id="new_sugg" style="display: none; z-index: 1000; max-height: 200px; overflow-y: auto; margin-top: 4px;"></ul>
+                            </div>
+                            
+                            <div class="row g-2 mb-2">
+                                <div class="col-4"><label class="small fw-bold text-muted">Base Code</label><input type="text" id="new_code" class="form-control fw-bold border-dark"></div>
+                                <div class="col-8"><label class="small fw-bold text-muted">Base Name</label><input type="text" id="new_name" class="form-control fw-bold border-dark"></div>
+                            </div>
+                            <div class="row g-2 mb-2">
+                                <div class="col-6"><label class="small fw-bold text-primary">Color (Opt)</label><input type="text" id="new_color" class="form-control border-primary"></div>
+                                <div class="col-6"><label class="small fw-bold text-primary">Size (Opt)</label><input type="text" id="new_size" class="form-control border-primary"></div>
+                            </div>
+                            <div class="row g-2 align-items-end">
+                                <div class="col-3"><label class="small fw-bold text-success">Qty</label><input type="number" id="new_qty" class="form-control text-center fw-bold" value="1" min="1"></div>
+                                <div class="col-3"><label class="small fw-bold text-danger">Buy ৳</label><input type="number" id="new_buy" class="form-control text-center fw-bold" value="0" step="0.01"></div>
+                                <div class="col-3"><label class="small fw-bold text-success">Sell ৳</label><input type="number" id="new_sell" class="form-control text-center fw-bold" value="0" step="0.01"></div>
+                                <div class="col-3"><button type="button" class="btn btn-success w-100 fw-bold shadow-sm" onclick="addToList('new')"><i class="fas fa-plus me-1"></i> Add List</button></div>
+                            </div>
+                        </div>
+
+                        <!-- New Table -->
+                        <div class="table-responsive">
+                            <table class="table table-bordered align-middle text-center" id="tbl_new">
+                                <thead class="table-success"><tr><th>Code/Name</th><th>Qty</th><th>Buy ৳</th><th>Total</th><th></th></tr></thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 🔴 Bottom Calculation -->
+                <div class="col-12 bg-light p-4 rounded-3 border mt-4 shadow-sm">
+                    <div class="d-flex justify-content-between align-items-center mb-3 border-bottom pb-2">
+                        <div>
+                            <h6 class="fw-bold text-muted m-0">Ledger Adjustment</h6>
+                            <small class="text-danger fw-bold">Total Return: ৳ <span id="lbl_tot_ret">0</span></small> | 
+                            <small class="text-success fw-bold">Total New: ৳ <span id="lbl_tot_new">0</span></small>
+                        </div>
+                        <h3 class="fw-bold m-0" id="netDiffText">Net Diff: ৳ 0</h3>
+                    </div>
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <label class="small fw-bold text-dark">হিসাব কীভাবে মেলাবেন?</label>
+                            <select name="adjust_type" class="form-select border-dark fw-bold" id="adjust_type">
+                                <option value="due">অটোমেটিক পার্টির বকেয়া/দেনার সাথে অ্যাডজাস্ট করুন (Due)</option>
+                                <option value="cash_receive">সাপ্লায়ার ক্যাশ টাকা ফেরত দিয়েছে (Receive)</option>
+                                <option value="cash_pay">আমরা সাপ্লায়ারকে এক্সট্রা ক্যাশ দিয়েছি (Pay)</option>
+                            </select>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="small fw-bold text-dark">Select Wallet (If Cash Transaction)</label>
+                            <select name="wallet_used" class="form-select">
+                                {% for w in wallets %}<option value="{{ w.name }}">{{ w.name }}</option>{% endfor %}
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="col-12 text-end mt-4">
+                    <button type="submit" class="btn btn-primary fw-bold fs-5 px-5 py-3 shadow" id="submitBtn"><i class="fas fa-check-circle me-2"></i>Submit Complete Order</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 🔴 Return History with Undo Button -->
+    {% if history %}
+    <div class="card border-0 shadow-sm rounded-4 p-3 bg-white">
+        <h5 class="fw-bold mb-3"><i class="fas fa-history text-secondary me-2"></i>Supplier Return History (Undo Option)</h5>
+        <div class="table-responsive">
+            <table class="table table-hover align-middle text-center table-sm">
+                <thead class="table-dark">
+                    <tr><th>Date</th><th>Party</th><th>Return Items</th><th>Ret. Qty</th><th>New Items</th><th>New Qty</th><th>Net Diff</th><th>Action</th></tr>
+                </thead>
+                <tbody>
+                    {% for h in history %}
+                    <tr>
+                        <td class="text-muted small">{{ h.date.split(" ")[0] }}</td>
+                        <td class="fw-bold text-primary">{{ h.party_name }}</td>
+                        <td class="small text-danger fw-bold">{{ h.return_item }}</td>
+                        <td class="fw-bold text-danger">{{ h.return_qty }}</td>
+                        <td class="small text-success fw-bold">{{ h.new_item }}</td>
+                        <td class="fw-bold text-success">{{ h.new_qty }}</td>
+                        <td class="fw-bold {{ "text-danger" if h.cash_adjust > 0 else "text-success" }}">
+                            {% if h.cash_adjust != 0 %}৳{{ h.cash_adjust|int }}{% else %}সমান{% endif %}
+                        </td>
+                        <td>
+                            <form action="/undo_supplier_return/{{ h.id }}" method="POST" onsubmit="return confirm('⚠️ আপনি কি নিশ্চিত যে এই সাপ্লায়ার রিটার্নটি বাতিল (Undo) করতে চান?\nস্টক এবং ওয়ালেট আগের অবস্থায় ফিরে যাবে।');">
+                                <button type="submit" class="btn btn-sm btn-outline-danger fw-bold shadow-sm" title="Undo Transaction"><i class="fas fa-undo-alt me-1"></i> Undo</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<script>
+    const allProducts = [
+        {% for p in products %}
+        { code: "{{ p.item_code }}", name: "{{ p.item_name }}", stock: {{ p.stock }}, buy: {{ p.buy_price }}, sell: {{ p.sell_price }}, color: "{{ p.color if p.color else '' }}", size: "{{ p.size if p.size else '' }}" },
+        {% endfor %}
+    ];
+
+    let groupedProducts = {};
+    allProducts.forEach(p => {
+        let baseName = p.name.split('(')[0].trim();
+        if (!groupedProducts[baseName]) groupedProducts[baseName] = [];
+        groupedProducts[baseName].push(p);
+    });
+
+    let currentVariants = { 'ret': [], 'new': [] };
+    let searchTimers = new Map();
+
+    // 🔴 1. Smart Search (Used for both Ret and New)
+    function searchBaseProduct(inputElem, mode) {
+        let query = inputElem.value.trim().toLowerCase();
+        let box = document.getElementById(mode + '_sugg');
+        box.innerHTML = '';
+        
+        if (query.length < 1) { box.style.display = 'none'; return; }
+
+        clearTimeout(searchTimers.get(inputElem));
+        searchTimers.set(inputElem, setTimeout(() => {
+            let matchCount = 0;
+            for (let baseName in groupedProducts) {
+                let variants = groupedProducts[baseName];
+                let bCode = variants[0].code.split('-')[0];
+                
+                if (baseName.toLowerCase().includes(query) || bCode.toLowerCase().includes(query)) {
+                    let li = document.createElement('li');
+                    li.className = 'list-group-item list-group-item-action cursor-pointer small py-1 fw-bold text-dark border-0 border-bottom';
+                    
+                    if(mode === 'ret') {
+                        let tStock = variants.reduce((s, i) => s + i.stock, 0);
+                        if(tStock <= 0) continue; // Can't return 0 stock items
+                        li.innerHTML = `<i class="fas fa-box text-danger me-2"></i> ${baseName} <small class="text-muted">(${bCode})</small> <span class="badge bg-danger float-end">Stock: ${tStock}</span>`;
+                    } else {
+                        li.innerHTML = `<i class="fas fa-box text-success me-2"></i> ${baseName} <small class="text-muted">(${bCode})</small>`;
+                    }
+                    
+                    li.onclick = function() { selectProduct(mode, baseName, variants); };
+                    box.appendChild(li);
+                    matchCount++;
+                }
+            }
+            if(matchCount === 0) box.innerHTML = '<li class="list-group-item text-danger small py-1 border-0 fw-bold">❌ Not found</li>';
+            box.style.display = 'block';
+        }, 200));
+    }
+
+    document.addEventListener('click', function(e) {
+        if(!e.target.closest('#ret_sugg') && !e.target.closest('#ret_search')) document.getElementById('ret_sugg').style.display = 'none';
+        if(!e.target.closest('#new_sugg') && !e.target.closest('#new_search')) document.getElementById('new_sugg').style.display = 'none';
+    });
+
+    // 🔴 2. Select Product
+    function selectProduct(mode, baseName, variants) {
+        document.getElementById(mode + '_search').value = baseName;
+        document.getElementById(mode + '_sugg').style.display = 'none';
+        currentVariants[mode] = variants;
+
+        if(mode === 'ret') {
+            let cSelect = document.getElementById('ret_color');
+            let colors = [...new Set(variants.filter(v => v.stock > 0).map(v => v.color || 'Default'))];
+            cSelect.innerHTML = '<option value="">-Color-</option>';
+            colors.forEach(c => cSelect.innerHTML += `<option value="${c}">${c}</option>`);
+            if(colors.length === 1) { cSelect.value = colors[0]; filterVariantSizes('ret'); }
+        } else {
+            // New Purchase mode fill up
+            let v = variants[0];
+            document.getElementById('new_code').value = v.code.split('-')[0];
+            document.getElementById('new_name').value = baseName;
+            document.getElementById('new_color').value = v.color;
+            document.getElementById('new_size').value = v.size;
+            document.getElementById('new_buy').value = v.buy;
+            document.getElementById('new_sell').value = v.sell;
+            document.getElementById('new_qty').focus();
+        }
+    }
+
+    // 🔴 3. Return Mode specific Selectors
+    function filterVariantSizes(mode) {
+        let selColor = document.getElementById(mode + '_color').value;
+        let sSelect = document.getElementById(mode + '_size');
+        sSelect.innerHTML = '<option value="">-Size-</option>';
+        document.getElementById(mode + '_final_code').value = '';
+        document.getElementById(mode + '_price').value = 0;
+
+        let filtered = currentVariants[mode].filter(v => (v.color || 'Default') === selColor && v.stock > 0);
+        let sizes = [...new Set(filtered.map(v => v.size || 'Default'))];
+        sizes.forEach(s => {
+            let stockMatch = filtered.find(v => (v.size || 'Default') === s);
+            sSelect.innerHTML += `<option value="${s}">${s} (Stock: ${stockMatch.stock})</option>`;
+        });
+        if(sizes.length === 1) { sSelect.value = sizes[0]; setFinalVariant(mode); }
+    }
+
+    function setFinalVariant(mode) {
+        let selColor = document.getElementById(mode + '_color').value;
+        let selSize = document.getElementById(mode + '_size').value;
+        let exact = currentVariants[mode].find(v => (v.color || 'Default') === selColor && (v.size || 'Default') === selSize);
+        if(exact) {
+            document.getElementById(mode + '_final_code').value = exact.code;
+            document.getElementById(mode + '_final_name').value = exact.name;
+            document.getElementById(mode + '_price').value = exact.buy || 0;
+            document.getElementById(mode + '_qty').focus();
+        }
+    }
+
+    // 🔴 4. Add Rows to Table
+    function addToList(mode) {
+        let tbody = document.getElementById(`tbl_${mode}`).querySelector('tbody');
+        let tr = document.createElement('tr');
+        tr.className = `row-${mode}`;
+
+        if(mode === 'ret') {
+            let code = document.getElementById('ret_final_code').value;
+            let name = document.getElementById('ret_final_name').value;
+            let qty = parseInt(document.getElementById('ret_qty').value) || 0;
+            let price = parseFloat(document.getElementById('ret_price').value) || 0;
+
+            if(!code || qty <= 0) { alert("❌ Please select a valid returning item and quantity!"); return; }
+            
+            tr.innerHTML = `
+                <td class="text-start">
+                    <input type="hidden" name="return_item_code[]" value="${code}">
+                    <input type="hidden" name="return_item_name[]" value="${name}">
+                    <span class="fw-bold">${name}</span><br><small class="text-muted border px-1 rounded">${code}</small>
+                </td>
+                <td><input type="number" name="return_qty[]" class="form-control text-center fw-bold border-danger qty-input" value="${qty}" oninput="calcNet()" style="width: 80px; margin: auto;"></td>
+                <td><input type="number" name="return_price[]" class="form-control text-center fw-bold border-danger price-input" value="${price}" oninput="calcNet()" style="width: 100px; margin: auto;"></td>
+                <td class="fw-bold text-danger row-tot">৳ ${qty*price}</td>
+                <td><button type="button" class="btn btn-sm btn-danger shadow-sm" onclick="this.closest('tr').remove(); calcNet();"><i class="fas fa-times"></i></button></td>
+            `;
+            
+            // Clear
+            document.getElementById('ret_search').value = '';
+            document.getElementById('ret_color').innerHTML = '<option value="">-Color-</option>';
+            document.getElementById('ret_size').innerHTML = '<option value="">-Size-</option>';
+            document.getElementById('ret_final_code').value = '';
+            document.getElementById('ret_price').value = 0;
+            document.getElementById('ret_qty').value = 1;
+            
+        } else {
+            let bCode = document.getElementById('new_code').value.trim().toUpperCase();
+            let bName = document.getElementById('new_name').value.trim();
+            let vColor = document.getElementById('new_color').value.trim();
+            let vSize = document.getElementById('new_size').value.trim().toUpperCase();
+            let qty = parseInt(document.getElementById('new_qty').value) || 0;
+            let buy = parseFloat(document.getElementById('new_buy').value) || 0;
+            let sell = parseFloat(document.getElementById('new_sell').value) || 0;
+
+            if(!bCode || !bName || qty <= 0) { alert("❌ Item Code, Name and valid Qty are required!"); return; }
+
+            let varCode = bCode;
+            if(vColor) varCode += "-" + vColor.toUpperCase().replace(/\s+/g, '');
+            if(vSize) varCode += "-" + vSize.toUpperCase().replace(/\s+/g, '');
+            
+            let variantText = (vColor || vSize) ? ` <small class="text-success fw-bold">(${vColor} ${vSize})</small>` : "";
+
+            tr.innerHTML = `
+                <td class="text-start">
+                    <input type="hidden" name="new_item_code[]" value="${varCode}">
+                    <input type="hidden" name="new_item_name[]" value="${bName}">
+                    <span class="fw-bold">${bName}${variantText}</span><br><small class="text-muted border px-1 rounded">${varCode}</small>
+                </td>
+                <td><input type="number" name="new_qty[]" class="form-control text-center fw-bold border-success qty-input" value="${qty}" oninput="calcNet()" style="width: 80px; margin: auto;"></td>
+                <td><input type="number" name="new_price[]" class="form-control text-center fw-bold border-success price-input" value="${buy}" oninput="calcNet()" style="width: 100px; margin: auto;"></td>
+                <input type="hidden" name="new_sell_price[]" value="${sell}">
+                <td class="fw-bold text-success row-tot">৳ ${qty*buy}</td>
+                <td><button type="button" class="btn btn-sm btn-danger shadow-sm" onclick="this.closest('tr').remove(); calcNet();"><i class="fas fa-times"></i></button></td>
+            `;
+
+            // Clear
+            document.getElementById('new_search').value = '';
+            document.getElementById('new_code').value = '';
+            document.getElementById('new_name').value = '';
+            document.getElementById('new_color').value = '';
+            document.getElementById('new_size').value = '';
+            document.getElementById('new_qty').value = 1;
+            document.getElementById('new_buy').value = 0;
+            document.getElementById('new_sell').value = 0;
+        }
+        
+        tbody.appendChild(tr);
+        calcNet();
+    }
+
+    // 🔴 5. Calculate Final Ledger
+    function calcNet() {
+        let retTot = 0, newTot = 0;
+        
+        document.querySelectorAll('#tbl_ret tbody tr').forEach(tr => {
+            let q = parseFloat(tr.querySelector('.qty-input').value) || 0;
+            let p = parseFloat(tr.querySelector('.price-input').value) || 0;
+            tr.querySelector('.row-tot').innerText = '৳ ' + (q*p).toFixed(2);
+            retTot += (q*p);
+        });
+
+        document.querySelectorAll('#tbl_new tbody tr').forEach(tr => {
+            let q = parseFloat(tr.querySelector('.qty-input').value) || 0;
+            let p = parseFloat(tr.querySelector('.price-input').value) || 0;
+            tr.querySelector('.row-tot').innerText = '৳ ' + (q*p).toFixed(2);
+            newTot += (q*p);
+        });
+
+        document.getElementById('lbl_tot_ret').innerText = retTot.toFixed(2);
+        document.getElementById('lbl_tot_new').innerText = newTot.toFixed(2);
+
+        let diff = newTot - retTot;
+        let textEl = document.getElementById('netDiffText');
+        let selType = document.getElementById('adjust_type');
+
+        if (diff > 0) {
+            textEl.innerHTML = `We Owe Supplier: <span class="text-danger">৳ ${diff.toFixed(2)}</span>`;
+            selType.value = "due";
+        } else if (diff < 0) {
+            textEl.innerHTML = `Supplier Owes Us: <span class="text-success">৳ ${Math.abs(diff).toFixed(2)}</span>`;
+            selType.value = "due";
+        } else {
+            textEl.innerHTML = `Even / Settled: <span class="text-muted">৳ 0</span>`;
+            selType.value = "due";
+        }
+    }
+</script>
+{% endblock %}

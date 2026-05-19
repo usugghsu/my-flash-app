@@ -1,0 +1,365 @@
+{% extends 'base.html' %}
+{% block content %}
+<style>
+    .pkg-table th { background: #1a1a1a; color: white; vertical-align: middle; }
+    .pkg-table td { vertical-align: middle; }
+    .pkg-row-selected { background: #fff5f0 !important; outline: 2px solid #d35400; }
+    .tracking-input { min-width: 140px; font-size: 0.85rem; }
+    #stickyBar {
+        position: fixed; bottom: 0; left: 0; right: 0; z-index: 999;
+        background: #1a1a1a; color: white;
+        padding: 12px 24px;
+        display: flex; align-items: center; justify-content: space-between;
+        box-shadow: 0 -4px 20px rgba(0,0,0,0.35);
+    }
+</style>
+
+<div class="container-fluid mt-2 mb-5 pb-5">
+    <!-- Header -->
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h3 class="fw-bold text-dark m-0">
+            <i class="fas fa-box me-2" style="color:#d35400;"></i>Parcel Packaging
+        </h3>
+        <a href="/delivery_queue" class="btn btn-outline-secondary fw-bold">
+            <i class="fas fa-arrow-left me-1"></i> ফিরে যান
+        </a>
+    </div>
+
+    <!-- Date Filter -->
+    <form method="GET" class="d-flex gap-2 mb-3 bg-white p-3 rounded-3 shadow-sm align-items-center">
+        <label class="fw-bold text-dark m-0"><i class="fas fa-calendar-alt me-2 text-primary"></i>তারিখ:</label>
+        <input type="date" name="date" class="form-control w-auto fw-bold" value="{{ filter_date }}">
+        <button type="submit" class="btn btn-dark fw-bold">Filter</button>
+        <a href="/parcel_packaging" class="btn btn-outline-secondary fw-bold">আজকের</a>
+    </form>
+
+    <!-- Stats Bar -->
+    <div class="row g-3 mb-3">
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm rounded-3 p-3 text-center" style="border-left: 4px solid #d35400 !important;">
+                <h4 class="fw-bold text-dark m-0">{{ orders|length }}</h4>
+                <small class="text-muted fw-bold">মোট পার্সেল</small>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm rounded-3 p-3 text-center" style="border-left: 4px solid #0d6efd !important;">
+                <h4 class="fw-bold text-dark m-0" id="selectedCountDisplay">0</h4>
+                <small class="text-muted fw-bold">সিলেক্ট করা হয়েছে</small>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm rounded-3 p-3 text-center" style="border-left: 4px solid #198754 !important;">
+                <h4 class="fw-bold text-dark m-0">৳{{ orders | sum(attribute='net_payable') | round(0) }}</h4>
+                <small class="text-muted fw-bold">মোট COD</small>
+            </div>
+        </div>
+    </div>
+
+    <!-- Table -->
+    {% if orders %}
+    <div class="table-responsive bg-white rounded-3 shadow-sm border p-2">
+        <table class="table table-hover table-bordered align-middle mb-0 pkg-table" id="pkgTable">
+            <thead>
+                <tr>
+                    <th style="width:40px;">
+                        <input type="checkbox" id="selectAllCb" onchange="toggleSelectAll(this)"
+                            style="width:18px;height:18px;cursor:pointer;accent-color:#d35400;">
+                    </th>
+                    <th>#</th>
+                    <th>Invoice</th>
+                    <th>Customer</th>
+                    <th>Items</th>
+                    <th>Courier</th>
+                    <th>COD (৳)</th>
+                    <th>Tracking ID</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for o in orders %}
+                <tr id="pkg-row-{{ o.invoice_no }}" class="pkg-row">
+                    <td class="text-center">
+                        <input type="checkbox" class="pkg-check" value="{{ o.invoice_no }}"
+                            onchange="updateSelection()"
+                            style="width:18px;height:18px;cursor:pointer;accent-color:#d35400;">
+                    </td>
+                    <td class="fw-bold text-muted">{{ loop.index }}</td>
+                    <td class="fw-bold text-primary">{{ o.invoice_no }}</td>
+                    <td>
+                        <strong class="d-block">{{ o.customer_name }}</strong>
+                        <small class="text-muted"><i class="fas fa-phone-alt text-success me-1"></i>{{ o.mobile }}</small>
+                    </td>
+                    <td class="small">
+                        {% for item in o.order_items %}
+                            <span class="badge bg-secondary me-1">{{ item.item_name }} x{{ item.qty }}</span>
+                        {% endfor %}
+                    </td>
+                    <td>
+                        <span class="badge bg-warning text-dark border">
+                            <i class="fas fa-truck me-1"></i>{{ o.courier_name }}
+                        </span>
+                    </td>
+                    <td class="fw-bold text-danger">৳{{ o.net_payable }}</td>
+                    <td>
+                        <input type="text"
+                            class="form-control form-control-sm tracking-input"
+                            id="trk-{{ o.invoice_no }}"
+                            placeholder="Tracking ID লিখুন"
+                            value="{{ o.tracking_id or '' }}">
+                    </td>
+                    <td>
+                        <div class="d-flex gap-1 flex-wrap">
+                            <!-- Print -->
+                            <button class="btn btn-sm btn-outline-dark fw-bold"
+                                onclick="printSingle('{{ o.invoice_no }}')"
+                                title="Print Invoice">
+                                <i class="fas fa-print"></i>
+                            </button>
+                            <!-- Save Tracking -->
+                            <button class="btn btn-sm btn-outline-success fw-bold"
+                                onclick="saveTracking('{{ o.invoice_no }}')"
+                                title="Tracking ID Save করুন">
+                                <i class="fas fa-save"></i>
+                            </button>
+                            <!-- Steadfast Send -->
+                            {% if o.courier_name and 'stead' in o.courier_name|lower %}
+                            <button class="btn btn-sm btn-primary fw-bold"
+                                onclick="sendSteadfast('{{ o.invoice_no }}', this)"
+                                title="Steadfast API Send">
+                                <i class="fas fa-paper-plane"></i>
+                            </button>
+                            {% endif %}
+                            <!-- Mark Shipped -->
+                            <button class="btn btn-sm btn-success fw-bold"
+                                onclick="markShipped('{{ o.invoice_no }}')"
+                                title="Shipped করুন">
+                                <i class="fas fa-check"></i>
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    {% else %}
+    <div class="alert alert-info text-center py-5 rounded-4 fw-bold fs-5">
+        <i class="fas fa-box-open d-block fa-2x mb-2"></i>
+        কোনো পার্সেল প্যাকেজিংয়ের জন্য নেই।<br>
+        <small class="fs-6 fw-normal text-muted">আগে Delivery Queue থেকে Confirm করুন।</small>
+    </div>
+    {% endif %}
+</div>
+
+<!-- Sticky Bottom Bar -->
+<div id="stickyBar" style="display:none;">
+    <div class="fw-bold">
+        <i class="fas fa-layer-group me-2 text-warning"></i>
+        <span id="stickyCount">0</span>টি পার্সেল সিলেক্ট করা হয়েছে
+    </div>
+    <div class="d-flex gap-2">
+        <button class="btn btn-outline-light btn-sm fw-bold" onclick="clearAll()">
+            <i class="fas fa-times me-1"></i> Clear
+        </button>
+        <button class="btn btn-info fw-bold px-4 text-dark" onclick="bulkPrint()">
+            <i class="fas fa-print me-2"></i> Bulk Print
+        </button>
+        <button class="btn btn-warning fw-bold px-4" onclick="bulkSteadfast()">
+            <i class="fas fa-paper-plane me-2"></i> Bulk API Send
+        </button>
+        <button class="btn btn-success fw-bold px-4" onclick="bulkMarkShipped()">
+            <i class="fas fa-check me-2"></i> Bulk Shipped
+        </button>
+    </div>
+</div>
+
+<!-- Bulk Result Modal -->
+<div class="modal fade" id="resultModal" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content rounded-4 border-0 shadow-lg">
+            <div class="modal-header text-white rounded-top-4 border-0" style="background:#d35400;">
+                <h5 class="modal-title fw-bold"><i class="fas fa-layer-group me-2"></i>Bulk Send Result</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div class="row g-3 mb-4" id="bulkStats"></div>
+                <div class="table-responsive">
+                    <table class="table table-bordered table-sm">
+                        <thead class="table-dark">
+                            <tr><th>#</th><th>Invoice</th><th>Name</th><th>Tracking</th><th>Status</th></tr>
+                        </thead>
+                        <tbody id="bulkResultRows"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer border-0 bg-light rounded-bottom-4">
+                <button type="button" class="btn btn-dark fw-bold" onclick="location.reload()">
+                    <i class="fas fa-sync me-2"></i> Refresh
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// ===== Selection =====
+function updateSelection() {
+    const checked = document.querySelectorAll('.pkg-check:checked');
+    const count = checked.length;
+    document.getElementById('selectedCountDisplay').textContent = count;
+    document.getElementById('stickyCount').textContent = count;
+    document.getElementById('stickyBar').style.display = count > 0 ? 'flex' : 'none';
+
+    document.querySelectorAll('.pkg-check').forEach(cb => {
+        const row = document.getElementById('pkg-row-' + cb.value);
+        if (row) row.classList.toggle('pkg-row-selected', cb.checked);
+    });
+}
+
+function toggleSelectAll(cb) {
+    document.querySelectorAll('.pkg-check').forEach(c => c.checked = cb.checked);
+    updateSelection();
+}
+
+function clearAll() {
+    document.querySelectorAll('.pkg-check').forEach(c => c.checked = false);
+    document.getElementById('selectAllCb').checked = false;
+    updateSelection();
+}
+
+function getSelected() {
+    return Array.from(document.querySelectorAll('.pkg-check:checked')).map(c => c.value);
+}
+
+// ===== Single Actions =====
+function printSingle(inv) {
+    window.open('/print_invoice/' + inv, '_blank');
+}
+
+function saveTracking(inv) {
+    const trk = document.getElementById('trk-' + inv).value.trim();
+    if (!trk) { alert('Tracking ID লিখুন!'); return; }
+    const fd = new FormData();
+    fd.append('invoice_no', inv);
+    fd.append('courier_order_id', trk);
+    fd.append('tracking_id', trk);
+    fetch('/update_tracking', { method: 'POST', body: fd })
+    .then(() => {
+        const btn = event.target.closest('button');
+        btn.innerHTML = '<i class="fas fa-check text-white"></i>';
+        btn.classList.replace('btn-outline-success', 'btn-success');
+        setTimeout(() => {
+            btn.innerHTML = '<i class="fas fa-save"></i>';
+            btn.classList.replace('btn-success', 'btn-outline-success');
+        }, 2000);
+    }).catch(() => alert('❌ Error!'));
+}
+
+function sendSteadfast(inv, btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+    const fd = new FormData();
+    fd.append('invoice_no', inv);
+    fetch('/api/send_steadfast', { method: 'POST', body: fd })
+    .then(r => r.json())
+    .then(data => {
+        if (data.status === 'success') {
+            btn.innerHTML = '<i class="fas fa-check"></i>';
+            btn.classList.replace('btn-primary', 'btn-success');
+            setTimeout(() => location.reload(), 1500);
+        } else {
+            alert('❌ ' + data.message);
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fas fa-paper-plane"></i>';
+        }
+    }).catch(() => {
+        alert('❌ Network Error!');
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fas fa-paper-plane"></i>';
+    });
+}
+
+function markShipped(inv) {
+    if (!confirm(inv + ' — এই পার্সেলটি Shipped করবেন?')) return;
+    const fd = new FormData();
+    fd.append('invoice_no', inv);
+    fetch('/mark_parcel_ready', { method: 'POST', body: fd })
+    .then(() => {
+        const row = document.getElementById('pkg-row-' + inv);
+        if (row) row.remove();
+        updateSelection();
+    }).catch(() => alert('❌ Error!'));
+}
+
+// ===== Bulk Actions =====
+function bulkPrint() {
+    const invs = getSelected();
+    if (!invs.length) { alert('কোনো পার্সেল সিলেক্ট করা হয়নি!'); return; }
+    if (!confirm(invs.length + 'টি পার্সেল প্রিন্ট করবেন? (Browser popup allow থাকতে হবে)')) return;
+    invs.forEach((inv, i) => setTimeout(() => window.open('/print_invoice/' + inv, '_blank'), i * 500));
+}
+
+function bulkSteadfast() {
+    const invs = getSelected();
+    if (!invs.length) { alert('কোনো পার্সেল সিলেক্ট করা হয়নি!'); return; }
+    if (!confirm(invs.length + 'টি পার্সেল Steadfast-এ পাঠাবেন?')) return;
+
+    const btn = document.querySelector('#stickyBar .btn-warning');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>পাঠানো হচ্ছে...';
+
+    fetch('/api/bulk_steadfast', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ invoices: invs })
+    })
+    .then(r => r.json())
+    .then(data => {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fas fa-paper-plane me-2"></i> Bulk API Send';
+        if (data.status !== 'success') { alert('❌ ' + data.message); return; }
+
+        document.getElementById('bulkStats').innerHTML = `
+            <div class="col-4"><div class="rounded-3 p-3 text-center fw-bold text-white" style="background:#0d6efd;">মোট: ${data.total}</div></div>
+            <div class="col-4"><div class="rounded-3 p-3 text-center fw-bold text-white bg-success">✅ সফল: ${data.success_count}</div></div>
+            <div class="col-4"><div class="rounded-3 p-3 text-center fw-bold text-white bg-danger">❌ ব্যর্থ: ${data.failed_count}</div></div>`;
+
+        let rows = '';
+        data.results.forEach((r, i) => {
+            const ok = r.status === 'success';
+            rows += `<tr class="${ok ? 'table-success' : 'table-danger'}">
+                <td>${i+1}</td><td><strong>${r.invoice}</strong></td>
+                <td>${r.recipient_name || '-'}</td>
+                <td>${r.tracking_code || '-'}</td>
+                <td><span class="badge ${ok ? 'bg-success' : 'bg-danger'}">${ok ? '✅ সফল' : '❌ ব্যর্থ'}</span></td>
+            </tr>`;
+        });
+        document.getElementById('bulkResultRows').innerHTML = rows;
+        new bootstrap.Modal(document.getElementById('resultModal')).show();
+    })
+    .catch(() => {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fas fa-paper-plane me-2"></i> Bulk API Send';
+        alert('❌ Network Error!');
+    });
+}
+
+function bulkMarkShipped() {
+    const invs = getSelected();
+    if (!invs.length) { alert('কোনো পার্সেল সিলেক্ট করা হয়নি!'); return; }
+    if (!confirm(invs.length + 'টি পার্সেল Shipped করবেন?')) return;
+
+    const promises = invs.map(inv => {
+        const fd = new FormData();
+        fd.append('invoice_no', inv);
+        return fetch('/mark_parcel_ready', { method: 'POST', body: fd });
+    });
+
+    Promise.all(promises).then(() => {
+        alert('✅ ' + invs.length + 'টি পার্সেল Shipped হয়েছে!');
+        location.reload();
+    }).catch(() => alert('❌ Error!'));
+}
+</script>
+{% endblock %}

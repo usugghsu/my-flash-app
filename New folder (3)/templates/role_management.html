@@ -1,0 +1,155 @@
+{% extends 'base.html' %}
+
+{% block head %}
+<style>
+    .role-badge { font-size: 11px; padding: 3px 10px; border-radius: 20px; font-weight: 700; }
+    .role-superadmin { background: #fff3cd; color: #856404; }
+    .role-manager { background: #d1ecf1; color: #0c5460; }
+    .role-staff { background: #d4edda; color: #155724; }
+    .perm-check { accent-color: #6f42c1; }
+    .user-block { background: #fafafa; border: 1px solid #e9ecef; border-radius: 12px; padding: 18px; margin-bottom: 15px; transition: 0.2s; }
+    .user-block:hover { border-color: #6f42c1; box-shadow: 0 4px 12px rgba(111,66,193,0.08); }
+    .page-header { background: linear-gradient(135deg, #6f42c1, #4a2880); color: white; border-radius: 15px; padding: 25px 30px; margin-bottom: 25px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid mt-2 mb-5">
+
+    <div class="page-header d-flex justify-content-between align-items-center">
+        <div>
+            <h4 class="fw-bold m-0"><i class="fas fa-user-shield me-2"></i>Role & User Management</h4>
+            <small class="opacity-75">নতুন user তৈরি করুন এবং permission সেট করুন</small>
+        </div>
+        <a href="/settings" class="btn btn-light fw-bold px-4">
+            <i class="fas fa-arrow-left me-2"></i>Settings এ ফিরুন
+        </a>
+    </div>
+
+    {% if msg %}
+    <div class="alert alert-info fw-bold py-2 mb-4">{{ msg }}</div>
+    {% endif %}
+
+    <div class="row g-4">
+
+        <!-- নতুন User তৈরি -->
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm h-100" style="border-radius:15px;">
+                <div class="card-body p-4" style="background:#f8f4ff; border-radius:15px;">
+                    <h6 class="fw-bold mb-3" style="color:#6f42c1;"><i class="fas fa-user-plus me-2"></i>নতুন User তৈরি করুন</h6>
+                    <form action="/settings/roles" method="POST" class="d-flex flex-column gap-3">
+                        <input type="hidden" name="action" value="create_user">
+                        <div>
+                            <label class="small fw-bold text-muted">Username</label>
+                            <input type="text" name="new_username" class="form-control" required placeholder="যেমন: staff1">
+                        </div>
+                        <div>
+                            <label class="small fw-bold text-muted">Password</label>
+                            <input type="password" name="new_password" class="form-control" required placeholder="পাসওয়ার্ড">
+                        </div>
+                        <div>
+                            <label class="small fw-bold text-muted">Role</label>
+                            <select name="new_role" class="form-control">
+                                <option value="staff">💼 Staff</option>
+                                <option value="manager">🔑 Manager</option>
+                                <option value="superadmin">👑 Admin (Full Access)</option>
+                            </select>
+                        </div>
+                        <button class="btn fw-bold py-2" style="background:linear-gradient(135deg,#6f42c1,#4a2880);color:white;">
+                            <i class="fas fa-save me-2"></i>User তৈরি করুন
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- User List & Permissions -->
+        <div class="col-md-8">
+            <h6 class="fw-bold mb-3" style="color:#6f42c1;"><i class="fas fa-users me-2"></i>সকল Users ও তাদের Permissions</h6>
+
+            {% for user in users %}
+            {% if user.role != 'superadmin' %}
+            <div class="user-block">
+                <form action="/settings/roles" method="POST">
+                    <input type="hidden" name="action" value="save_permissions">
+                    <input type="hidden" name="target_username" value="{{ user.username }}">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <div>
+                            <span class="fw-bold fs-6 me-2">
+                                {% if user.role == 'manager' %}🔑{% else %}💼{% endif %}
+                                {{ user.username }}
+                            </span>
+                            <span class="role-badge role-{{ user.role }}">{{ user.role | upper }}</span>
+                        </div>
+                        <div class="d-flex gap-2">
+                            <button type="submit" class="btn btn-sm btn-success fw-bold px-3">
+                                <i class="fas fa-save me-1"></i>Save
+                            </button>
+                            <button type="button" class="btn btn-sm btn-outline-danger px-3"
+                                onclick="deleteUser('{{ user.id }}', '{{ user.username }}')">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </div>
+                    </div>
+                    {% for group_name, group_perms in modules.items() %}
+                    <div class="d-flex align-items-center gap-2 mt-3 mb-1">
+                        <span class="badge fw-bold px-3 py-1" style="background:#6f42c1;color:white;font-size:11px;border-radius:20px;">{{ group_name }}</span>
+                        <button type="button" class="btn btn-link btn-sm py-0 text-muted" style="font-size:10px;text-decoration:none;"
+                            onclick="toggleGroup(this, '{{ user.username }}_{{ loop.index }}')">☑ সব</button>
+                    </div>
+                    <div class="row g-2 ps-2" id="grp_{{ user.username }}_{{ loop.index }}">
+                        {% for mod_key, mod_label in group_perms.items() %}
+                        <div class="col-md-4 col-6">
+                            <div class="form-check">
+                                <input class="form-check-input perm-check" type="checkbox"
+                                    name="permissions[]" value="{{ mod_key }}"
+                                    id="perm_{{ user.username }}_{{ mod_key }}"
+                                    {% if mod_key in perm_map.get(user.username, []) %}checked{% endif %}>
+                                <label class="form-check-label small fw-bold" for="perm_{{ user.username }}_{{ mod_key }}">
+                                    {{ mod_label }}
+                                </label>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                    {% endfor %}
+                </form>
+            </div>
+            {% endif %}
+            {% endfor %}
+
+            {% if users | selectattr('role', 'ne', 'superadmin') | list | length == 0 %}
+            <div class="text-center py-5 text-muted">
+                <i class="fas fa-users fs-1 mb-3 d-block" style="color:#d0d0d0;"></i>
+                এখনো কোনো Staff বা Manager তৈরি করা হয়নি।<br>
+                <small>বাম দিক থেকে নতুন user তৈরি করুন।</small>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- Delete User Hidden Form -->
+<form id="deleteUserForm" action="/settings/roles" method="POST" style="display:none;">
+    <input type="hidden" name="action" value="delete_user">
+    <input type="hidden" name="user_id" id="deleteUserId">
+</form>
+
+<script>
+function deleteUser(uid, uname) {
+    if (confirm(uname + ' কে delete করবো? সব permission মুছে যাবে!')) {
+        document.getElementById('deleteUserId').value = uid;
+        document.getElementById('deleteUserForm').submit();
+    }
+}
+
+function toggleGroup(btn, groupId) {
+    const group = document.getElementById('grp_' + groupId);
+    if (!group) return;
+    const checks = group.querySelectorAll('input[type=checkbox]');
+    const allChecked = [...checks].every(c => c.checked);
+    checks.forEach(c => c.checked = !allChecked);
+    btn.textContent = allChecked ? '☑ সব' : '☐ বাদ';
+}
+</script>
+{% endblock %}

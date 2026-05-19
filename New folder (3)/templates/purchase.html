@@ -1,0 +1,368 @@
+{% extends 'base.html' %}
+{% block content %}
+<style>
+    body { background-color: #f4f7f6; font-family: 'Segoe UI', Tahoma, Geneva, sans-serif; }
+    .card-header { background: linear-gradient(135deg, #1cc88a, #0f8b5d); color: white; padding: 20px; font-weight: bold; border-radius: 12px 12px 0 0 !important;}
+    .form-control, .form-select { border-radius: 8px; border: 1px solid #ddd; background: #fafafa;}
+    .form-control:focus, .form-select:focus { border-color: #1cc88a; box-shadow: 0 0 0 0.2rem rgba(28,200,138,0.2); background:#fff; }
+    .base-box { border: 2px dashed #1cc88a; background: #e8f5e9; border-radius: 12px; padding: 20px; }
+    .variant-adder { background: #e3f2fd; border-left: 5px solid #1155cc; border-radius: 8px; padding: 15px; }
+    .item-row:hover { background-color: #f8f9fa; }
+    
+    /* Toggle Switch Custom CSS */
+    .form-switch .form-check-input { width: 2.5em; height: 1.2em; cursor: pointer;}
+    .form-switch .form-check-input:checked { background-color: #1cc88a; border-color: #1cc88a; }
+</style>
+
+<div class="container-fluid mt-2 mb-5">
+    
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h3 class="fw-bold text-dark m-0"><i class="fas fa-boxes text-success me-2"></i>Entry New Purchase</h3>
+        <div class="d-flex gap-2">
+            <a href="/price_editor" class="btn btn-warning fw-bold shadow-sm text-dark">
+                <i class="fas fa-edit me-2"></i>Price & Stock Editor
+            </a>
+            <a href="/purchase_history" class="btn btn-outline-primary fw-bold shadow-sm">
+                <i class="fas fa-history me-2"></i>Purchase History & Print
+            </a>
+        </div>
+    </div>
+
+    <div class="card border-0 shadow-sm rounded-4">
+        <div class="card-body p-4 bg-white rounded-4">
+            <form action="/save_purchase" method="POST" id="purchaseForm" enctype="multipart/form-data">
+                
+                <h5 class="fw-bold text-success border-bottom pb-2 mb-3"><i class="fas fa-handshake me-2"></i> 1. Supplier Details</h5>
+                <div class="row g-3 mb-4">
+                    <div class="col-md-3 position-relative">
+                        <label class="small fw-bold text-dark">Party / Supplier Name</label>
+                        <input type="text" id="party_name_input" name="party_name" class="form-control border-primary fw-bold" placeholder="Type to search..." required autocomplete="off" onkeyup="filterParties()" onclick="filterParties()">
+                        
+                        <!-- Custom Searchable Dropdown Box -->
+                        <div id="party_suggestion_box" class="list-group position-absolute w-100 shadow-lg rounded-3 border-success p-1 bg-white" style="display: none; z-index: 1000; max-height: 280px; overflow-y: auto; margin-top: 4px;">
+                            {% for p in parties %}
+                                <button type="button" class="list-group-item list-group-item-action party-item border-0 border-bottom rounded-2 mb-1 p-2" 
+                                    data-name="{{ p.party_name }}" 
+                                    data-phone="{{ p.mobile }}" 
+                                    data-address="{{ p.address }}" 
+                                    onclick="selectParty(this)">
+                                    <div class="d-flex align-items-center">
+                                        <div class="bg-light rounded-circle d-flex align-items-center justify-content-center text-primary me-3 border" style="width: 38px; height: 38px; flex-shrink: 0;">
+                                            <i class="fas fa-user-tie fs-5"></i>
+                                        </div>
+                                        <div style="width: calc(100% - 50px); overflow: hidden; text-align: left;">
+                                            <div class="fw-bold text-dark" style="font-size: 14px;">{{ p.party_name }}</div>
+                                            <div class="text-muted text-truncate mt-1" style="font-size: 11px;">
+                                                <i class="fas fa-map-marker-alt text-danger me-1"></i>{{ p.address }}
+                                            </div>
+                                        </div>
+                                    </div>
+                                </button>
+                            {% endfor %}
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="small fw-bold text-dark">Phone Number</label>
+                        <input type="text" id="party_phone" name="party_phone" class="form-control bg-light" readonly>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="small fw-bold text-dark">Address</label>
+                        <input type="text" id="party_address" name="party_address" class="form-control bg-light" readonly>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="small fw-bold text-dark">Memo No (Challan)</label>
+                        <input type="text" name="memo_no" class="form-control fw-bold" required>
+                    </div>
+                </div>
+
+                <h5 class="fw-bold text-success border-bottom pb-2 mb-3 mt-4"><i class="fas fa-cubes me-2"></i> 2. Product Entry</h5>
+                
+                <div class="base-box mb-3 shadow-sm">
+                    <div class="row g-3 align-items-end">
+                        <div class="col-md-2">
+                            <label class="small fw-bold text-dark">Item Code</label>
+                            <input type="text" id="base_code" class="form-control fw-bold border-success" autocomplete="off">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="small fw-bold text-dark">Product Name</label>
+                            <input type="text" id="base_name" class="form-control fw-bold" autocomplete="off">
+                        </div>
+                        <div class="col-md-2">
+                            <label class="small fw-bold text-dark">Category</label>
+                            <input type="text" id="base_category" class="form-control" autocomplete="off">
+                        </div>
+                        <div class="col-md-2">
+                            <label class="small fw-bold text-primary"><i class="fas fa-image"></i> Image (Opt)</label>
+                            <input type="file" id="product_image" name="product_image" class="form-control p-1" accept="image/*">
+                        </div>
+                        <div class="col-md-3">
+                            <div class="d-flex justify-content-between align-items-center mb-1">
+                                <label class="small fw-bold text-dark m-0">Sell Price ৳</label>
+                                <div class="form-check form-switch m-0 ps-5">
+                                    <input class="form-check-input" type="checkbox" id="priceModeToggle" onchange="togglePriceMode()">
+                                    <label class="form-check-label small fw-bold text-muted" for="priceModeToggle">Range</label>
+                                </div>
+                            </div>
+                            
+                            <div id="fixed_price_div">
+                                <input type="number" id="fixed_sell" class="form-control text-success fw-bold text-center" placeholder="Fixed Price">
+                            </div>
+                            
+                            <div id="range_price_div" class="input-group" style="display:none;">
+                                <input type="number" id="min_sell" class="form-control text-primary fw-bold p-1 text-center" placeholder="Min">
+                                <input type="number" id="max_sell" class="form-control text-success fw-bold p-1 text-center" placeholder="Max">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="variant-adder mb-4 shadow-sm">
+                    <div class="row g-2 align-items-end">
+                        <div class="col-md-2">
+                            <label class="small fw-bold text-primary">Color (Opt)</label>
+                            <input type="text" id="var_color" class="form-control border-primary fw-bold" autocomplete="off">
+                        </div>
+                        <div class="col-md-2">
+                            <label class="small fw-bold text-primary">Size (Opt)</label>
+                            <input type="text" id="var_size" class="form-control border-primary fw-bold" autocomplete="off">
+                        </div>
+                        <div class="col-md-2">
+                            <label class="small fw-bold text-danger">Buy Price ৳</label>
+                            <input type="number" id="base_buy" class="form-control fw-bold text-danger text-center">
+                        </div>
+                        <div class="col-md-2">
+                            <label class="small fw-bold text-success">Quantity</label>
+                            <input type="number" id="var_qty" class="form-control text-center fw-bold fs-5 text-success border-success" value="1" min="1">
+                        </div>
+                        <div class="col-md-4">
+                            <div class="d-flex gap-2">
+                                <button type="button" class="btn btn-primary fw-bold shadow-sm flex-grow-1" onclick="addVariantRow()">
+                                    <i class="fas fa-plus me-1"></i> Add Variant
+                                </button>
+                                <button type="button" class="btn btn-warning text-dark fw-bold shadow-sm" onclick="clearBaseProduct()" title="Clear text boxes for a new product">
+                                    <i class="fas fa-broom me-1"></i> Next Product
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="table-responsive mb-4">
+                    <table class="table table-bordered align-middle text-center shadow-sm" id="pTable">
+                        <thead class="bg-light text-dark">
+                            <tr>
+                                <th>Item Code</th>
+                                <th class="text-start">Product Details</th>
+                                <th>Qty</th>
+                                <th>Buy ৳</th>
+                                <th>Sell Range ৳</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+
+                <h5 class="fw-bold text-success border-bottom pb-2 mb-3 mt-4"><i class="fas fa-wallet me-2"></i> 3. Payment & Accounts</h5>
+                <div class="row g-3 bg-light p-4 rounded-4 border shadow-sm">
+                    <div class="col-md-3">
+                        <label class="small fw-bold text-muted">Payment Method</label>
+                        <select name="payment_method" class="form-select fw-bold">
+                            {% for w in global_wallets %}<option value="{{ w }}">{{ w }}</option>{% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="small fw-bold text-muted">Total Bill ৳</label>
+                        <input type="text" id="total_bill" class="form-control text-primary fw-bold fs-4 bg-white" value="0" readonly>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="small fw-bold text-muted">Paid Amount ৳</label>
+                        <input type="number" name="paid_amount" id="paid_amount" class="form-control text-success fw-bold fs-4 border-success" value="0" onkeyup="calcTotal()">
+                    </div>
+                    <div class="col-md-3">
+                        <label class="small fw-bold text-muted">Due Amount ৳</label>
+                        <input type="text" id="due_amount" class="form-control text-danger fw-bold fs-4 bg-white" value="0" readonly>
+                    </div>
+                </div>
+
+                <div class="text-end mt-4">
+                    <button type="submit" class="btn btn-success px-5 py-3 fw-bold fs-5 rounded-pill shadow" id="submitBtn" disabled><i class="fas fa-save me-2"></i> Save Purchase to Ledger</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+    // 🚀 Custom Searchable Dropdown Logic for Party Name
+    function filterParties() {
+        let input = document.getElementById('party_name_input').value.toLowerCase();
+        let box = document.getElementById('party_suggestion_box');
+        let items = document.querySelectorAll('.party-item');
+        
+        box.style.display = 'block'; // Type ba click korle box show korbe
+
+        items.forEach(item => {
+            let name = item.getAttribute('data-name').toLowerCase();
+            if (name.includes(input)) {
+                item.style.display = 'block';
+            } else {
+                item.style.display = 'none';
+            }
+        });
+    }
+
+    function selectParty(element) {
+        let name = element.getAttribute('data-name');
+        let phone = element.getAttribute('data-phone');
+        let address = element.getAttribute('data-address');
+
+        // Input box gulo te data bishiye dewa
+        document.getElementById('party_name_input').value = name;
+        document.getElementById('party_phone').value = phone || ''; // Jodi phone blank thake tahole faka hobe
+        document.getElementById('party_address').value = address || '';
+        
+        // Data select korar por dropdown hide kore dewa
+        document.getElementById('party_suggestion_box').style.display = 'none'; 
+    }
+
+    // Dropdown er baire kothao click korle jeno box ta hide hoye jay
+    document.addEventListener('click', function(event) {
+        let isClickInside = document.getElementById('party_name_input').contains(event.target) || 
+                            document.getElementById('party_suggestion_box').contains(event.target);
+        if (!isClickInside) {
+            document.getElementById('party_suggestion_box').style.display = 'none';
+        }
+    });
+    // 🚀 Toggle Price Mode
+    function togglePriceMode() {
+        let isRange = document.getElementById('priceModeToggle').checked;
+        document.getElementById('fixed_price_div').style.display = isRange ? 'none' : 'block';
+        document.getElementById('range_price_div').style.display = isRange ? 'flex' : 'none';
+    }
+
+    // 🚀 Clear Base Product Fields (Next Product Button)
+    function clearBaseProduct() {
+        let baseCode = document.getElementById('base_code').value.trim().toUpperCase();
+        let baseName = document.getElementById('base_name').value.trim();
+        
+        let tableBody = document.querySelector('#pTable tbody');
+        let lastRow = tableBody.lastElementChild;
+        let isAlreadyAdded = false;
+
+        if (lastRow) {
+            let lastCode = lastRow.querySelector("input[name='item_code[]']").value;
+            let vColor = document.getElementById('var_color').value.trim();
+            let vSize = document.getElementById('var_size').value.trim();
+            
+            // Jodi table er last item code same hoy ebong color/size box faka thake, tarmane eta already 'Add Variant' diye add kora hoise
+            if (lastCode === baseCode && vColor === "" && vSize === "") {
+                isAlreadyAdded = true;
+            }
+        }
+
+        // Jodi aage theke add kora na thake, taholei shudhu auto-add korbe
+        if (baseCode !== '' && baseName !== '' && !isAlreadyAdded) {
+            addVariantRow(); 
+        }
+
+        document.getElementById('base_code').value = '';
+        document.getElementById('base_name').value = '';
+        document.getElementById('base_category').value = '';
+        document.getElementById('product_image').value = '';
+        document.getElementById('fixed_sell').value = '';
+        document.getElementById('min_sell').value = '';
+        document.getElementById('max_sell').value = '';
+        
+        document.getElementById('var_color').value = '';
+        document.getElementById('var_size').value = '';
+        document.getElementById('base_buy').value = '';
+        document.getElementById('var_qty').value = '1';
+        
+        document.getElementById('base_code').focus();
+    }
+
+    // Auto-add on Enter
+    document.getElementById('var_qty').addEventListener('keypress', function(e) { if(e.key === 'Enter') { e.preventDefault(); addVariantRow(); } });
+
+    function addVariantRow() {
+        const bCode = document.getElementById('base_code').value.trim().toUpperCase();
+        const bName = document.getElementById('base_name').value.trim();
+        const bCat = document.getElementById('base_category').value.trim() || "General";
+        const bBuy = parseFloat(document.getElementById('base_buy').value) || 0;
+        
+        // Handle Price Logic
+        let isRange = document.getElementById('priceModeToggle').checked;
+        let minSell = 0, maxSell = 0;
+        
+        if (isRange) {
+            minSell = parseFloat(document.getElementById('min_sell').value) || 0;
+            maxSell = parseFloat(document.getElementById('max_sell').value) || 0;
+        } else {
+            let fixP = parseFloat(document.getElementById('fixed_sell').value) || 0;
+            minSell = fixP; maxSell = fixP;
+        }
+        
+        const vColor = document.getElementById('var_color').value.trim();
+        const vSize = document.getElementById('var_size').value.trim().toUpperCase();
+        const vQty = parseInt(document.getElementById('var_qty').value) || 1;
+
+        if(!bCode || !bName) { alert("❌ Item Code এবং Product Name লিখুন!"); return; }
+        if(minSell <= 0 || maxSell <= 0) { alert("❌ Sell Price দিতে হবে!"); return; }
+        if(isRange && (minSell > maxSell)) { alert("❌ Min Price কখনো Max Price এর চেয়ে বেশি হতে পারে না!"); return; }
+
+        let fullName = bName;
+        
+        // Auto SKU generation jate stock mix na hoy
+        let varCode = bCode;
+        if(vColor) varCode += "-" + vColor.toUpperCase().replace(/\s+/g, '');
+        if(vSize) varCode += "-" + vSize.toUpperCase().replace(/\s+/g, '');
+
+        // Ekhan theke fullName er sathe color/size jora bondho kore dilam, kintu table e dekhabar jonno text banalam
+        let variantText = "";
+        if(vColor || vSize) {
+            variantText = ` <small class="text-primary fw-bold">(${vColor} ${vSize})</small>`;
+        }
+
+        let priceDisplay = (minSell === maxSell) ? `৳${minSell} (Fixed)` : `৳${minSell} - ৳${maxSell}`;
+
+        const html = `<tr class="item-row">
+            <td><input type="hidden" name="item_code[]" value="${varCode}"><span class="badge bg-dark fs-6">${varCode}</span></td>
+            <td class="text-start">
+                <input type="hidden" name="item_name[]" value="${fullName}">
+                <input type="hidden" name="category[]" value="${bCat}">
+                <input type="hidden" name="color[]" value="${vColor}">
+                <input type="hidden" name="size[]" value="${vSize}">
+                <span class="fw-bold text-dark fs-6 d-block">${fullName}${variantText}</span>
+            </td>
+            <td><input type="hidden" name="qty[]" class="qty-input" value="${vQty}"><b class="fs-5 text-primary">${vQty}</b></td>
+            <td><input type="hidden" name="buy_price[]" class="price-input" value="${bBuy}"><span class="fw-bold text-danger">৳ ${bBuy}</span></td>
+            <td><input type="hidden" name="min_sell_price[]" value="${minSell}"><input type="hidden" name="max_sell_price[]" value="${maxSell}"><span class="fw-bold text-success">${priceDisplay}</span></td>
+            <td><button type="button" class="btn btn-outline-danger btn-sm fw-bold shadow-sm" onclick="this.closest('tr').remove(); calcTotal();"><i class="fas fa-trash"></i></button></td>
+        </tr>`;
+
+        document.querySelector('#pTable tbody').insertAdjacentHTML('beforeend', html);
+        calcTotal();
+
+        // ক্লিয়ার করা (শুধু ভ্যারিয়েন্টের ঘরগুলো)
+        document.getElementById('var_color').value = '';
+        document.getElementById('var_size').value = '';
+        document.getElementById('var_qty').value = '1';
+        document.getElementById('var_color').focus();
+    }
+
+    function calcTotal() {
+        let total = 0, count = 0;
+        document.querySelectorAll('.item-row').forEach(row => {
+            const qty = parseFloat(row.querySelector('.qty-input').value) || 0;
+            const price = parseFloat(row.querySelector('.price-input').value) || 0;
+            total += qty * price; count++;
+        });
+        document.getElementById('total_bill').value = total;
+        const paid = parseFloat(document.getElementById('paid_amount').value) || 0;
+        const due = total - paid;
+        document.getElementById('due_amount').value = due < 0 ? 0 : due;
+        document.getElementById('submitBtn').disabled = (count === 0);
+    }
+</script>
+{% endblock %}

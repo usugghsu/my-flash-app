@@ -1,0 +1,881 @@
+{% extends 'base.html' %}
+{% block content %}
+<style>
+    .inv-header { background: linear-gradient(135deg, #1155cc, #0a3d91); color: white; padding: 25px; border-radius: 15px 15px 0 0; }
+    .card { border: none; border-radius: 15px; box-shadow: 0 10px 30px rgba(0,0,0,0.08); }
+    .section-title { font-weight: 800; color: #0a3d91; border-bottom: 3px solid #e8f0fe; padding-bottom: 12px; margin-bottom: 25px; margin-top: 10px; }
+    .form-control, .form-select { border-radius: 10px; padding: 10px 15px; border: 1px solid #ced4da; font-weight: 600; }
+    .item-row { background: #f8f9fa; padding: 20px; border-radius: 15px; border: 1px solid #dee2e6; margin-bottom: 15px; position: relative; transition: 0.3s; }
+    .item-row:hover { border-color: #1155cc; background: #fff; box-shadow: 0 5px 15px rgba(0,0,0,0.05); }
+    .combo-row { border-left: 6px solid #f6c23e !important; background: #fffdf6 !important; }
+    .summary-box { background: #e8f0fe; padding: 25px; border-radius: 15px; border-right: 6px solid #1155cc; }
+    .delivery-card { border: 2px solid #dee2e6; border-radius: 12px; padding: 15px; cursor: pointer; transition: 0.2s; background: white; text-align: center;}
+    .delivery-card.active { border-color: #1155cc; background: #e8f0fe; transform: scale(1.02); box-shadow: 0 4px 10px rgba(17,85,204,0.2); }
+    .badge-old { background: #1cc88a; color: white; font-size: 12px; padding: 5px 10px; border-radius: 50px; }
+    .product-display-name { color: #0a3d91; font-weight: 800; font-size: 15px; display: block; margin-top: 5px; }
+    
+    /* History Popup Card Style */
+    .history-card { transition: 0.2s; }
+    .history-card:hover { transform: translateY(-2px); box-shadow: 0 5px 15px rgba(0,0,0,0.1) !important; }
+</style>
+
+<div class="container-fluid mt-2 mb-5">
+    <div class="row">
+        <div class="col-12">
+            <div class="card">
+                <div class="inv-header d-flex justify-content-between align-items-center">
+                    <h3 class="fw-bold m-0">
+                        {% if edit_mode %}
+                            <i class="fas fa-edit me-2 text-warning"></i> Edit Invoice: {{ invoice.invoice_no }}
+                        {% else %}
+                            <i class="fas fa-file-invoice-dollar me-2 text-warning"></i> Create Pro Invoice
+                        {% endif %}
+                    </h3>
+                    <div>
+                        {% if edit_mode %}
+                            <a href="/print_invoice/{{ invoice.invoice_no }}" target="_blank" class="btn btn-warning btn-sm fw-bold text-dark px-3 shadow-sm me-2">
+                                <i class="fas fa-print me-1"></i> Print
+                            </a>
+                        {% endif %}
+                        
+                        <button type="button" class="btn btn-warning btn-sm fw-bold text-dark px-3 shadow-sm me-2" data-bs-toggle="modal" data-bs-target="#recentHistoryModal" data-toggle="modal" data-target="#recentHistoryModal">
+                            <i class="fas fa-history me-1"></i> Recent Bills
+                        </button>
+                        
+                        <button class="btn btn-light btn-sm fw-bold text-danger px-3 shadow-sm" onclick="window.location.href='/invoice'">
+                            <i class="fas fa-sync-alt me-1"></i> Start Fresh
+                        </button>
+                    </div>
+                </div>
+                
+                <div class="card-body p-4 p-md-5">
+                    <form action="{% if edit_mode %}/update_invoice/{{ invoice.invoice_no }}{% else %}/save_invoice{% endif %}" method="POST" id="invoiceForm" {% if not edit_mode %}target="_blank"{% endif %} onsubmit="if(!validateForm()) return false; {% if not edit_mode %}setTimeout(() => window.location.href='/invoice/new', 1000);{% endif %} return true;" onkeydown="if(event.key==='Enter' && event.target.tagName!=='TEXTAREA' && event.target.type!=='submit'){event.preventDefault();}">
+
+                        <h5 class="section-title"><i class="fas fa-user-circle me-2"></i>Customer Information</h5>
+                        <div class="row g-3">
+                            <div class="col-md-3">
+                                <label class="small fw-bold text-muted">Mobile Number</label>
+                                <input type="text" name="mobile" id="customer_mobile" class="form-control border-primary text-primary fs-5" placeholder="01XXXXXXXXX" required autocomplete="off" onkeyup="checkCustomerData(this.value)" value="{{ invoice.mobile if edit_mode else '' }}">
+                            </div>
+                            <div class="col-md-3">
+                                <label class="small fw-bold text-muted">Customer Name</label>
+                                <input type="text" name="customer_name" id="customer_name" class="form-control" placeholder="Full Name" required value="{{ invoice.customer_name if edit_mode else '' }}">
+                            </div>
+                            <div class="col-md-3">
+                                <label class="small fw-bold text-muted">Order Source</label>
+                                <select name="order_source" class="form-select">
+                                    {% for src in global_order_sources %}
+                                        <option value="{{ src.name }}" {% if edit_mode and src.name == invoice.order_source %}selected{% endif %}>{{ src.name }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="small fw-bold text-muted">জেলা (District)</label>
+                                <input type="text" name="district" id="customer_district" class="form-control" placeholder="Type District..." required value="{{ invoice.district if edit_mode else '' }}" list="district_list" autocomplete="off" onchange="updateThanaList()">
+                                <datalist id="district_list">
+                                    {% for d in bd_districts %}<option value="{{ d }}">{% endfor %}
+                                </datalist>
+                            </div>
+                            <div class="col-md-3">
+                                <label class="small fw-bold text-muted">থানা (Thana)</label>
+                                <input type="text" name="thana" id="customer_thana" class="form-control" placeholder="Type Thana..." list="thana_list" autocomplete="off">
+                                <datalist id="thana_list"></datalist>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="small fw-bold text-muted">Full Address</label>
+                                <input type="text" name="address" id="customer_address" class="form-control" placeholder="Full delivery address here..." required value="{{ invoice.address if edit_mode else '' }}">
+                            </div>
+                        </div>
+
+                        <div id="customer_info_box" class="mt-3"></div>
+
+                        <h5 class="section-title"><i class="fas fa-truck-fast me-2"></i>Delivery & Payment Setup</h5>
+                        <input type="hidden" name="delivery_type" id="delivery_type_input" value="full_courier">
+                        <div class="row g-3 mb-4">
+                            <div class="col-md-4"><div class="delivery-card" id="card_pickup" onclick="setDeliveryType('shop_pickup')"><div class="fs-1">🏪</div><div class="fw-bold">Shop Pickup</div></div></div>
+                            <div class="col-md-4"><div class="delivery-card active" id="card_courier" onclick="setDeliveryType('full_courier')"><div class="fs-1">🚚</div><div class="fw-bold">Full Courier (COD)</div></div></div>
+                            <div class="col-md-4"><div class="delivery-card" id="card_advance" onclick="setDeliveryType('courier_advance')"><div class="fs-1">💰</div><div class="fw-bold">Courier + Advance</div></div></div>
+                        </div>
+
+                        <div id="courier_section" class="row g-3 mb-3">
+                            <div class="col-md-4">
+                                <label class="small fw-bold text-muted">Area</label>
+                                <select name="delivery_area" id="delivery_area" class="form-select" onchange="autoCourierCharge()">
+                                    {% for area in global_delivery_areas %}
+                                        <option value="{{ area.name }}" data-charge="{{ area.default_charge }}" {% if edit_mode and area.name == invoice.delivery_area %}selected{% endif %}>{{ area.name }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="small fw-bold text-muted">Courier</label>
+                                <select name="courier_source" class="form-select">
+                                    {% for c in global_couriers %}
+                                       <option value="{{ c }}" {% if edit_mode and c == invoice.courier_source %}selected{% elif not edit_mode and 'steadfast' in c|lower %}selected{% endif %}>{{ c }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="small fw-bold text-muted">Charge ৳</label>
+                                <input type="number" name="courier_charge" id="courier_charge" class="form-control text-danger fw-bold" value="{{ invoice.courier_charge if edit_mode else '60' }}" onkeyup="calcTotal()">
+                            </div>
+                        </div>
+
+                        <div id="advance_section" style="display:none;" class="p-3 rounded-4 bg-warning bg-opacity-10 border border-warning mb-4">
+                            <div class="row g-3">
+                                <div class="col-md-4">
+                                    <label class="small fw-bold">Advance Amount ৳</label>
+                                    <input type="number" name="advance_amount" id="advance_amount" class="form-control text-success fw-bold" value="{{ invoice.paid_amount if edit_mode and invoice.advance_method else 0 }}" onkeyup="calcTotal()">
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="small fw-bold">Wallet</label>
+                                    <select name="advance_method" class="form-select">
+                                        {% for w in global_wallets %}
+                                            <option value="{{ w }}" {% if edit_mode and w == invoice.advance_method %}selected{% endif %}>{{ w }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="small fw-bold">TrxID</label>
+                                    <input type="text" name="advance_txn_id" class="form-control" placeholder="Optional" value="{{ invoice.advance_txn_id if edit_mode else '' }}">
+                                </div>
+                            </div>
+                        </div> <div id="pickup_section" style="display:none;" class="p-3 rounded-4 bg-success bg-opacity-10 border border-success mb-4 mt-3">
+                            <div class="row g-3">
+                                <div class="col-md-6">
+                                    <label class="small fw-bold">Shop Collected Amount ৳</label>
+                                    <input type="number" name="shop_collected" id="shop_collected" class="form-control fw-bold border-success" value="0" onkeyup="calcTotal()">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="small fw-bold">Deposit to Wallet</label>
+                                    <select name="pickup_wallet" class="form-select border-success">
+                                        {% for w in global_wallets %}
+                                            <option value="{{ w }}">{{ w }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <h5 class="section-title d-flex justify-content-between align-items-center">
+                            <span><i class="fas fa-boxes me-2"></i>Product Items</span>
+                            <div>
+                                <button type="button" class="btn btn-primary btn-sm fw-bold px-3 shadow-sm" onclick="addRegularRow()"><i class="fas fa-plus me-1"></i> Add Product</button>
+                                <button type="button" class="btn btn-warning btn-sm fw-bold text-dark px-3 shadow-sm ms-2" onclick="addComboRow()"><i class="fas fa-layer-group me-1"></i> Add Combo</button>
+                            </div>
+                        </h5>
+
+                        <datalist id="all_base_products">
+                            {% for p in products %}<option value="{{ p.item_code }}">{{ p.item_name }} (Stock: {{ p.stock }})</option>{% endfor %}
+                        </datalist>
+                        <datalist id="all_combos">
+                            {% for item in combos %}<option value="{{ item.combo.combo_code }}">{{ item.combo.combo_name }}</option>{% endfor %}
+                        </datalist>
+
+                        <div id="items-container"></div>
+
+                        <div class="row mt-5 justify-content-end">
+                            <div class="col-md-5">
+                                <div class="summary-box shadow-sm">
+                                    <div class="d-flex justify-content-between mb-2"><span class="fw-bold text-muted">Subtotal:</span><span class="fw-bold">৳ <span id="sum_subtotal">0</span></span></div>
+                                    <div class="d-flex justify-content-between mb-2" id="courier_charge_row"><span class="fw-bold text-muted">Delivery:</span><span class="fw-bold text-danger">+ ৳ <span id="sum_courier">60</span></span></div>
+                                    <div class="d-flex justify-content-between mb-3 align-items-center"><span class="fw-bold text-muted">Discount:</span>
+                                        <div class="input-group input-group-sm w-50"><span class="input-group-text">- ৳</span>
+                                            <input type="number" name="discount" id="discount" class="form-control text-success fw-bold" value="{{ invoice.discount if edit_mode else 0 }}" onkeyup="calcTotal()">
+                                        </div>
+                                    </div>
+                                    <hr class="my-3">
+                                    <div class="d-flex justify-content-between align-items-center"><span class="fw-bold text-dark fs-5">NET PAYABLE:</span><span class="fw-bold text-primary" style="font-size:32px;">৳ <span id="sum_net">0</span></span></div>
+                                </div>
+                                <button type="submit" class="btn {% if edit_mode %}btn-warning text-dark{% else %}btn-dark{% endif %} w-100 py-3 mt-4 fw-bold fs-5 shadow-lg" id="submitBtn" disabled>
+                                    <i class="fas fa-save me-2"></i> {% if edit_mode %}UPDATE INVOICE{% else %}SAVE INVOICE & PRINT{% endif %}
+                                </button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="recentHistoryModal" tabindex="-1" aria-labelledby="recentHistoryModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+        <div class="modal-content border-0 shadow-lg" style="border-radius: 15px;">
+            <div class="modal-header" style="background: linear-gradient(135deg, #2c3e50, #34495e); border-radius: 15px 15px 0 0;">
+                <h5 class="modal-title text-white fw-bold"><i class="fas fa-history text-warning me-2"></i> Recent & Edit Invoices</h5>
+                <button type="button" class="btn-close btn-close-white close" data-bs-dismiss="modal" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true" style="color: white; display: none;">&times;</span>
+                </button>
+            </div>
+            <div class="modal-body bg-light p-4">
+                <input type="text" id="sideHistorySearch" class="form-control mb-4 border-primary shadow-sm py-2" placeholder="🔍 Search Invoice No or Customer Name..." onkeyup="filterHistory()">
+                
+                <div id="historyListContainer">
+                    {% if recent_invoices %}
+                        {% for inv in recent_invoices %}
+                        <div class="history-card bg-white p-3 mb-3 rounded shadow-sm border-start border-4 {% if inv.status == 'Returned' or inv.status == 'Exchanged' %}border-danger{% else %}border-primary{% endif %}">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <span class="fw-bold text-dark fs-5">{{ inv.invoice_no }}</span>
+                                <span class="badge bg-{{ 'success' if inv.status == 'Paid' else 'danger' if inv.status == 'Returned' else 'warning text-dark' }} px-3 py-2 rounded-pill">{{ inv.status }}</span>
+                            </div>
+                            <div class="fw-bold text-secondary mb-3"><i class="fas fa-user-circle me-1"></i> {{ inv.customer_name }}</div>
+                            
+                            <div class="d-flex justify-content-between align-items-center border-top pt-3 mt-1">
+                                <span class="fw-bold text-danger fs-5">৳ {{ inv.net_payable }}</span>
+                                <div class="btn-group shadow-sm">
+                                    <a href="/invoice/view/{{ inv.invoice_no }}" class="btn btn-info text-white" title="View"><i class="fas fa-eye"></i></a>
+                                    <a href="/invoice/edit/{{ inv.invoice_no }}" class="btn btn-warning text-dark" title="Edit"><i class="fas fa-edit"></i></a>
+                                    <a href="/print_invoice/{{ inv.invoice_no }}" target="_blank" class="btn btn-dark" title="Print"><i class="fas fa-print"></i></a>
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                        <div class="text-center text-muted py-5">
+                            <i class="fas fa-box-open fs-1 mb-3 text-secondary"></i>
+                            <h5>No recent history found.</h5>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Full Screen Image Viewer Modal -->
+<div class="modal fade no-print" id="imageViewerModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content bg-transparent border-0">
+            <div class="modal-header border-0 pb-0">
+                <button type="button" class="btn-close btn-close-white ms-auto" data-bs-dismiss="modal" style="filter: invert(1); opacity: 1;"></button>
+            </div>
+            <div class="modal-body text-center p-0">
+                <img id="fullScreenImage" src="" class="img-fluid rounded-4 shadow-lg" style="max-height: 85vh; object-fit: contain; border: 4px solid white;">
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// 🔴 Full Screen Image Viewer function
+function viewImage(url) {
+    if(!url) return;
+    document.getElementById('fullScreenImage').src = url;
+    new bootstrap.Modal(document.getElementById('imageViewerModal')).show();
+}
+
+// 🚀 পপআপ (Modal) এর ভেতরের সার্চ ফিল্টার
+function filterHistory() {
+    let input = document.getElementById('sideHistorySearch').value.toLowerCase();
+    let cards = document.querySelectorAll('.history-card');
+    
+    cards.forEach(card => {
+        let text = card.innerText.toLowerCase();
+        if(text.includes(input)) {
+            card.style.display = "block";
+        } else {
+            card.style.display = "none";
+        }
+    });
+}
+
+
+// ==========================================
+// 🚀 কাস্টমার ডাটা এবং কুরিয়ার API চেক (Advanced with Error Handling)
+// ==========================================
+function checkCustomerData(phone) {
+    if (phone.length === 11) {
+        let infoBox = document.getElementById('customer_info_box');
+        infoBox.innerHTML = '<div class="alert alert-info py-2 small fw-bold shadow-sm"><i class="fas fa-spinner fa-spin me-2"></i> Checking History & Fraud Record...</div>';
+
+        // ১. Local ERP Customer Check
+        fetch('/api/check_customer?mobile=' + phone)
+        .then(res => res.json())
+        .then(data => {
+            let htmlContent = "";
+            
+            if(data.status === 'old') {
+                document.getElementById('customer_name').value = data.name;
+                document.getElementById('customer_district').value = data.district;
+                document.getElementById('customer_address').value = data.address;
+                htmlContent += `<div class="badge-old mb-2 d-inline-block"><i class="fas fa-star text-warning"></i> OLD CUSTOMER (Total Orders: ${data.orders})</div>`;
+            }
+            
+            // ২. BD Courier Fraud Check
+            fetch('/api/bdcourier_check?phone=' + phone)
+            .then(res2 => res2.json())
+            .then(bdData => {
+                // মেইন রেসপন্স যদি raw এর ভেতরে থাকে বা সরাসরি থাকে, সেটা হ্যান্ডেল করা হলো
+                let apiResponse = bdData.raw ? bdData.raw : bdData;
+
+                // যদি কাস্টমারের রেকর্ড পাওয়া যায় (Success)
+                if(apiResponse.status === 'success' && apiResponse.data) {
+                    let summary = apiResponse.data.summary || {};
+                    let total = summary.total_parcel || 0;
+                    let success = summary.success_parcel || 0;
+                    let ret = summary.cancelled_parcel || 0; 
+                    let rate = summary.success_ratio || (total > 0 ? Math.round(success/total*100) : 0);
+                    let rateColor = rate >= 70 ? 'success' : rate >= 40 ? 'warning' : 'danger';
+                    
+                    // আলাদা আলাদা কুরিয়ারের ব্যাজ তৈরি করা
+                    let couriersHTML = '';
+                    Object.keys(apiResponse.data).forEach(key => {
+                        if(key !== 'summary' && apiResponse.data[key].total_parcel > 0) {
+                            let c = apiResponse.data[key];
+                            couriersHTML += `<span class="badge bg-white text-dark border shadow-sm mb-1 me-1" style="font-size:11px; padding:5px 8px;">
+                                <img src="${c.logo}" style="height:14px; margin-top:-2px; margin-right:4px;">
+                                ${c.name}: <span class="text-success">${c.success_parcel}</span> / <span class="text-danger">${c.cancelled_parcel}</span>
+                            </span>`;
+                        }
+                    });
+                    
+                    // Fraud Report চেক করা
+                    let reportsHTML = '';
+                    if(apiResponse.reports && apiResponse.reports.length > 0) {
+                        reportsHTML = `<div class="mt-2 p-2 border border-danger rounded bg-danger text-white shadow-sm fw-bold" style="font-size:12px;">
+                            <i class="fas fa-exclamation-triangle fs-6 me-1"></i> Fraud Report (${apiResponse.reports.length}): ` + 
+                            apiResponse.reports.map(r => `${r.details}`).join(" | ") + 
+                        `</div>`;
+                    }
+
+                    // ফাইনাল সুন্দর ডিজাইন
+                    htmlContent += `
+                    <div class="card border-info bg-light mt-2 shadow-sm rounded-4">
+                        <div class="card-body p-3">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <strong class="text-dark"><i class="fas fa-server text-primary me-1"></i> BD Courier Database:</strong>
+                                <span class="badge bg-${rateColor} fs-6">Success: ${rate}%</span>
+                            </div>
+                            <div class="mb-2 fw-bold text-muted" style="font-size:13px;">
+                                মোট অর্ডার: <span class="text-dark">${total}</span> | 
+                                ডেলিভারি: <span class="text-success">${success}</span> | 
+                                রিটার্ন: <span class="text-danger">${ret}</span>
+                            </div>
+                            <div class="d-flex flex-wrap">
+                                ${couriersHTML}
+                            </div>
+                            ${reportsHTML}
+                        </div>
+                    </div>`;
+                } 
+                // যদি কাস্টমারের রেকর্ড না থাকে (Error / Fresh Number)
+                else if (apiResponse.status === 'error') {
+                    htmlContent += `
+                    <div class="alert alert-success border-success py-2 px-3 small fw-bold mt-2 shadow-sm rounded-3">
+                        <i class="fas fa-check-circle text-success fs-5 me-2" style="vertical-align: middle;"></i> 
+                        <span style="vertical-align: middle;">BD Courier: Fresh Number (No fraud/return record found).</span>
+                    </div>`;
+                }
+                
+                infoBox.innerHTML = htmlContent;
+            })
+            .catch(e => { 
+                infoBox.innerHTML = htmlContent || '<div class="alert alert-secondary py-2 small fw-bold mt-2 shadow-sm"><i class="fas fa-info-circle me-1"></i> Ready for new customer.</div>'; 
+            });
+        });
+    }
+}
+
+// ==========================================
+// 🚀 প্রোডাক্ট ও রো লজিক (New Smart Variant System)
+// ==========================================
+const allProducts = [
+    {% for p in products %}
+    { 
+        code: "{{ p.item_code }}", 
+        name: {{ p.item_name | tojson }}, 
+        stock: {{ p.stock }}, 
+        price: {{ p.sell_price }},
+        color: "{{ p.color if p.color else '' }}",
+        size: "{{ p.size if p.size else '' }}",
+        image: {{ (p.image_url if p.image_url else '') | tojson }}
+    },
+    {% endfor %}
+];
+
+const groupedProducts = {};
+allProducts.forEach(p => {
+    let baseCode = p.code.split('-')[0];
+    let baseName = p.name.split('(')[0].trim();
+    
+    if (!groupedProducts[baseCode]) {
+        groupedProducts[baseCode] = {
+            baseCode: baseCode,
+            baseName: baseName,
+            totalStock: 0,
+            variants: []
+        };
+    }
+    groupedProducts[baseCode].variants.push(p);
+    groupedProducts[baseCode].totalStock += p.stock;
+});
+
+// 🚀 Smart Variant Row Template
+function addRegularRow() {
+    const id = Date.now() + Math.floor(Math.random() * 1000);
+    const html = `<div class="item-row" id="row_${id}" data-invalid="true">
+        <input type="hidden" name="item_type[]" value="product">
+        <input type="hidden" name="item_code[]" class="code-hidden" id="hidden_code_${id}">
+        <input type="hidden" name="item_name[]" class="name-hidden" id="hidden_name_${id}">
+        <div class="row g-3 align-items-center">
+            
+            <div class="col-md-5 position-relative">
+                <label class="small fw-bold text-primary">Search Product Name</label>
+                <input type="text" class="form-control border-primary fw-bold" placeholder="Type name..." onkeyup="searchInvoiceProduct(this, ${id})" autocomplete="off" id="search_input_${id}">
+                
+                <!-- Custom Product Suggestion Box -->
+                <div id="product_suggestion_box_${id}" class="list-group position-absolute w-100 shadow-lg rounded-3 border-primary p-1 bg-white" style="display: none; z-index: 1000; max-height: 250px; overflow-y: auto; margin-top: 4px;">
+                </div>
+
+                <span class="product-display-name" id="display_${id}">No product selected</span>
+            </div>
+
+            <div class="col-md-2">
+                <label class="small fw-bold">Qty (Stock: <span id="stock_${id}" class="text-danger">0</span>)</label>
+                <input type="number" name="qty[]" id="qty_${id}" class="form-control text-center fw-bold inv-nav" data-field="qty" value="1" min="1" onkeyup="calcTotal()" onchange="calcTotal()" onkeydown="invNav(event,this)">
+            </div>
+            <div class="col-md-3">
+                <label class="small fw-bold">Unit Price ৳</label>
+                <input type="number" name="price[]" id="price_${id}" class="form-control text-success fw-bold fs-5 inv-nav" data-field="price" onkeyup="calcTotal()" onkeydown="invNav(event,this)">
+            </div>
+            <div class="col-md-2 text-end">
+                <button type="button" class="btn btn-outline-danger w-100 py-2 mt-3" onclick="this.closest('.item-row').remove();calcTotal();"><i class="fas fa-trash-alt"></i></button>
+            </div>
+        </div>
+
+        <!-- 🚀 Variant Section (Hidden by Default) -->
+        <div class="row g-2 mt-2 bg-light p-2 rounded border" id="variant_section_${id}" style="display: none;">
+            <div class="col-md-6" id="color_div_${id}" style="display: none;">
+                <label class="small fw-bold text-muted">Select Color</label>
+                <select class="form-select border-info fw-bold text-primary" id="color_select_${id}" onchange="filterSizes(${id})"></select>
+            </div>
+            <div class="col-md-6" id="size_div_${id}" style="display: none;">
+                <label class="small fw-bold text-muted">Select Size</label>
+                <select class="form-select border-info fw-bold text-success" id="size_select_${id}" onchange="updateVariantDetails(${id})"></select>
+            </div>
+        </div>
+    </div>`;
+    document.getElementById('items-container').insertAdjacentHTML('beforeend', html);
+}
+
+let rowVariants = {};
+
+// 1. Search Box Logic
+function searchInvoiceProduct(input, id) {
+    let val = input.value.trim().toUpperCase();
+    let box = document.getElementById(`product_suggestion_box_${id}`);
+    box.innerHTML = '';
+    
+    if(val.length < 1) {
+        box.style.display = 'none';
+        return;
+    }
+
+    let matchCount = 0;
+    for (let [bCode, data] of Object.entries(groupedProducts)) {
+        if (data.totalStock <= 0) continue; 
+
+        if (data.baseName.toUpperCase().includes(val) || bCode.toUpperCase().includes(val)) {
+            let btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = "list-group-item list-group-item-action border-0 border-bottom rounded-2 mb-1 p-2 fw-bold text-dark";
+            
+            btn.innerHTML = `<i class="fas fa-box text-primary me-2"></i> ${data.baseName} <small class="text-danger">(${bCode})</small> <span class="badge bg-success float-end">Stock: ${data.totalStock}</span>`;
+            btn.onclick = function() {
+                input.value = data.baseName;
+                box.style.display = 'none';
+                showVariants(bCode, id); 
+            };
+            box.appendChild(btn);
+            matchCount++;
+        }
+    }
+    
+    box.style.display = matchCount > 0 ? 'block' : 'none';
+}
+
+document.addEventListener('click', function(e) {
+    document.querySelectorAll('[id^="product_suggestion_box_"]').forEach(box => {
+        if (!box.parentElement.contains(e.target)) box.style.display = 'none';
+    });
+});
+
+// 2. Show Variants instantly from JS (Smart Logic for Mixed Variants)
+function showVariants(baseCode, id) {
+    let data = groupedProducts[baseCode];
+    let variants = data.variants.filter(v => v.stock > 0);
+    
+    let vSection = document.getElementById(`variant_section_${id}`);
+    let cDiv = document.getElementById(`color_div_${id}`);
+    let sDiv = document.getElementById(`size_div_${id}`);
+    let cSelect = document.getElementById(`color_select_${id}`);
+    let sSelect = document.getElementById(`size_select_${id}`);
+    
+    rowVariants[id] = variants;
+    
+    let colors = [];
+    let sizes = [];
+    let hasDefault = false;
+
+    // Check variants for color, size, or default
+    variants.forEach(v => {
+        let c = (v.color || "").trim();
+        let s = (v.size || "").trim();
+        if(c !== '' && !colors.includes(c)) colors.push(c);
+        if(s !== '' && !sizes.includes(s)) sizes.push(s);
+        if(c === '' && s === '') hasDefault = true;
+    });
+
+    let hasColor = colors.length > 0;
+    let hasSize = sizes.length > 0;
+
+    cSelect.innerHTML = '<option value="null" disabled selected>-- Select Color --</option>';
+    sSelect.innerHTML = '<option value="null" disabled selected>-- Select Size --</option>';
+
+    // Add Default option if mixed variants exist
+    if (hasDefault && hasColor) {
+        cSelect.innerHTML += `<option value="">Default (No Color)</option>`;
+    }
+    if (hasDefault && !hasColor && hasSize) {
+        sSelect.innerHTML += `<option value="">Default (No Size)</option>`;
+    }
+
+    colors.forEach(c => cSelect.innerHTML += `<option value="${c}">${c}</option>`);
+
+    cDiv.style.display = hasColor ? 'block' : 'none';
+    sDiv.style.display = hasSize ? 'block' : 'none';
+    
+    if(!hasColor && !hasSize) {
+        // No variants, just default
+        vSection.style.display = 'none';
+        updateVariantDetails(id, variants[0]);
+    } else {
+        vSection.style.display = 'flex';
+        document.getElementById(`display_${id}`).innerHTML = `<span class="text-warning fw-bold">⚠️ Select options</span>`;
+        document.getElementById(`row_${id}`).setAttribute('data-invalid', 'true');
+        
+        if (!hasColor && hasSize) {
+            filterSizes(id);
+        }
+    }
+}
+
+// 3. Filter Sizes based on Color 
+function filterSizes(id) {
+    let cSelect = document.getElementById(`color_select_${id}`);
+    let selectedColor = cSelect ? cSelect.value : "null";
+    
+    let sSelect = document.getElementById(`size_select_${id}`);
+    let sDivVisible = document.getElementById(`size_div_${id}`).style.display === 'block';
+    
+    if(sDivVisible) {
+        sSelect.innerHTML = '<option value="null" disabled selected>-- Select Size --</option>';
+        let sizes = [];
+        let hasEmptySize = false;
+        
+        rowVariants[id].forEach(v => {
+            let vColor = (v.color || "").trim();
+            let vSize = (v.size || "").trim();
+            
+            let colorMatch = (document.getElementById(`color_div_${id}`).style.display !== 'block') || (selectedColor === vColor);
+            
+            if (colorMatch) {
+                if (vSize !== '' && !sizes.includes(vSize)) {
+                    sizes.push(vSize);
+                    sSelect.innerHTML += `<option value="${vSize}">${vSize} (Avail: ${v.stock})</option>`;
+                } else if (vSize === '') {
+                    hasEmptySize = true;
+                }
+            }
+        });
+
+        if (hasEmptySize) {
+            sSelect.innerHTML += `<option value="">Default (No Size)</option>`;
+        }
+    }
+    
+    updateVariantDetails(id);
+}
+
+// 4. Update Final Price & Stock
+function updateVariantDetails(id, directData = null) {
+    let vData = directData;
+    
+    if(!vData) {
+        let color = document.getElementById(`color_select_${id}`).value;
+        let size = document.getElementById(`size_select_${id}`).value;
+        
+        let cDivVisible = document.getElementById(`color_div_${id}`).style.display === 'block';
+        let sDivVisible = document.getElementById(`size_div_${id}`).style.display === 'block';
+
+        if((cDivVisible && color === "null") || (sDivVisible && size === "null")) {
+            document.getElementById(`row_${id}`).setAttribute('data-invalid', 'true');
+            return; 
+        }
+
+        let searchColor = cDivVisible ? color : "";
+        let searchSize = sDivVisible ? size : "";
+
+        vData = rowVariants[id].find(v => 
+            (v.color || "").trim() === searchColor && 
+            (v.size || "").trim() === searchSize
+        );
+    }
+
+    if(vData) {
+        let fallbackIcon = '<i class="fas fa-box fs-3 text-muted me-2" style="vertical-align:middle;"></i>';
+        let imgTag = (vData.image && vData.image.trim() !== '' && vData.image !== 'None') 
+            ? `<img src="${vData.image}" onerror="this.outerHTML='<i class=&quot;fas fa-box fs-3 text-muted me-2&quot; style=&quot;vertical-align:middle;&quot;></i>'" style="width:50px; height:50px; object-fit:cover; border-radius:6px; margin-right:10px; vertical-align:middle; cursor:pointer; border:1px solid #ddd;" onclick="viewImage('${vData.image}')" title="Click to view full screen">` 
+            : fallbackIcon;
+        let variantInfo = `${imgTag} ✅ ${vData.name} <span class="badge bg-dark ms-1">${vData.code}</span>`;
+        
+        document.getElementById(`display_${id}`).innerHTML = variantInfo;
+        document.getElementById(`stock_${id}`).innerText = vData.stock;
+        document.getElementById(`price_${id}`).value = vData.price;
+        
+        let row = document.getElementById(`row_${id}`);
+        row.querySelector('.code-hidden').value = vData.code;
+        row.querySelector('.name-hidden').value = vData.name;
+        
+        row.removeAttribute('data-invalid');
+        document.getElementById(`search_input_${id}`).classList.remove('border-danger');
+        document.getElementById(`search_input_${id}`).classList.add('border-success');
+        
+        calcTotal();
+    } else {
+        document.getElementById(`display_${id}`).innerHTML = `<b class="text-danger">❌ This variant is out of stock!</b>`;
+        document.getElementById(`row_${id}`).setAttribute('data-invalid', 'true');
+    }
+}
+
+function addComboRow() {
+    const id = Date.now() + Math.floor(Math.random() * 1000);
+    const html = `<div class="item-row combo-row" id="row_${id}">
+        <input type="hidden" name="item_type[]" value="combo">
+        <input type="hidden" name="item_name[]" class="name-hidden">
+        <div class="row g-3 align-items-center">
+            <div class="col-md-5">
+                <label class="small fw-bold text-dark">Select Combo Pack</label>
+                <input list="all_combos" name="item_code[]" class="form-control border-warning fw-bold" placeholder="Type Combo Code..." onchange="pickCombo(this, ${id})">
+                <span class="product-display-name text-warning" id="display_${id}">No combo selected</span>
+            </div>
+            <div class="col-md-2"><label class="small fw-bold">Qty</label><input type="number" name="qty[]" class="form-control text-center fw-bold" value="1" readonly></div>
+            <div class="col-md-3"><label class="small fw-bold">Combo Price ৳</label><input type="number" name="price[]" id="price_${id}" class="form-control text-success fw-bold fs-5" onkeyup="calcTotal()"></div>
+            <div class="col-md-2 text-end"><button type="button" class="btn btn-warning w-100 py-2 mt-3" onclick="this.closest('.item-row').remove();calcTotal();"><i class="fas fa-trash"></i></button></div>
+        </div></div>`;
+    document.getElementById('items-container').insertAdjacentHTML('beforeend', html);
+}
+
+function pickCombo(input, id) {
+    let val = input.value.trim().toUpperCase();
+    
+    // ✅ Server থেকে পাঠানো Combos JSON হিসেবে নিচ্ছি
+    let comboData = {{ combos | tojson }};
+    let found = comboData.find(c => c.combo.combo_code.toUpperCase() === val);
+    let comboName = found ? found.combo.combo_name : val;
+    
+    document.getElementById(`display_${id}`).innerText = "✅ Combo: " + comboName;
+    document.getElementById(`row_${id}`).querySelector('.name-hidden').value = comboName;
+    calcTotal();
+}
+
+function setDeliveryType(type) {
+    document.getElementById('delivery_type_input').value = type;
+    ['card_pickup','card_courier','card_advance'].forEach(id => document.getElementById(id).classList.remove('active'));
+    const cardMap = { 'shop_pickup': 'card_pickup', 'full_courier': 'card_courier', 'courier_advance': 'card_advance' };
+    if(cardMap[type]) document.getElementById(cardMap[type]).classList.add('active');
+    
+    document.getElementById('courier_section').style.display = (type === 'shop_pickup') ? 'none' : 'flex';
+    document.getElementById('advance_section').style.display = (type === 'courier_advance') ? 'block' : 'none';
+    document.getElementById('pickup_section').style.display = (type === 'shop_pickup') ? 'block' : 'none'; // ✅ NEW
+    calcTotal();
+}
+
+function autoCourierCharge() {
+    let sel = document.getElementById('delivery_area');
+    document.getElementById('courier_charge').value = sel.options[sel.selectedIndex].getAttribute('data-charge') || 60;
+    calcTotal();
+}
+
+function calcTotal() {
+    let subtotal = 0;
+    document.querySelectorAll('.item-row').forEach(row => {
+        let q = parseFloat(row.querySelector('input[name="qty[]"]').value) || 0;
+        let p = parseFloat(row.querySelector('input[name="price[]"]').value) || 0;
+        subtotal += q * p;
+    });
+
+    let dType = document.getElementById('delivery_type_input').value;
+    let courier = (dType !== 'shop_pickup') ? (parseFloat(document.getElementById('courier_charge').value) || 0) : 0;
+    let disc = parseFloat(document.getElementById('discount').value) || 0;
+    let net = subtotal + courier - disc;
+
+    document.getElementById('sum_subtotal').innerText = subtotal;
+    document.getElementById('sum_courier').innerText = courier;
+    document.getElementById('sum_net').innerText = net;
+    
+    document.getElementById('submitBtn').disabled = (subtotal <= 0);
+}
+
+function validateForm() {
+    if (document.querySelectorAll('.item-row[data-invalid="true"]').length > 0) {
+        alert("❌ কিছু প্রোডাক্ট সঠিকভাবে সিলেক্ট করা হয়নি! লাল বক্সগুলো চেক করুন।"); return false;
+    }
+    document.getElementById('submitBtn').innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
+    return true;
+}
+
+window.onload = () => { 
+    {% if edit_mode %}
+        const oldItems = [
+            {% for item in sale_items %}
+            { type: "{{ item.item_type }}", code: "{{ item.item_code }}", name: "{{ item.item_name }}", qty: {{ item.qty }}, price: {{ item.price }} },
+            {% endfor %}
+        ];
+        
+        oldItems.forEach(item => {
+            if(item.type === 'combo') {
+                addComboRow();
+                let rows = document.querySelectorAll('.combo-row');
+                let lastRow = rows[rows.length - 1];
+                lastRow.querySelector('input[name="item_code[]"]').value = item.code;
+                lastRow.querySelector('.name-hidden').value = item.name;
+                lastRow.querySelector('input[name="qty[]"]').value = item.qty;
+                lastRow.querySelector('input[name="price[]"]').value = item.price;
+                lastRow.querySelector('.product-display-name').innerText = "✅ Combo: " + item.code;
+            } else {
+                addRegularRow();
+                let rows = document.querySelectorAll('.item-row:not(.combo-row)');
+                let lastRow = rows[rows.length - 1];
+                lastRow.setAttribute('data-invalid', 'false');
+                lastRow.querySelector('.code-hidden').value = item.code;
+                lastRow.querySelector('.name-hidden').value = item.name;
+                lastRow.querySelector('input[name="qty[]"]').value = item.qty;
+                lastRow.querySelector('input[name="price[]"]').value = item.price;
+                
+                // Notun Search Box e nam bosiye dewa
+                let searchInput = lastRow.querySelector('input[type="text"][placeholder="Type name..."]');
+                if(searchInput) {
+                    searchInput.value = item.name;
+                    searchInput.classList.remove('border-danger');
+                    searchInput.classList.add('border-success');
+                }
+                
+                lastRow.querySelector('.product-display-name').innerText = "✅ " + item.name;
+            }
+        });
+
+        {% if invoice.courier_source == 'Shop Pickup' %}
+            setDeliveryType('shop_pickup');
+        {% elif invoice.advance_method %}
+            setDeliveryType('courier_advance');
+        {% else %}
+            setDeliveryType('full_courier');
+        {% endif %}
+        
+        calcTotal();
+    {% else %}
+        addRegularRow(); 
+    {% endif %}
+};
+
+function invNav(e, el) {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        let all = [...document.querySelectorAll(`.inv-nav[data-field="${el.dataset.field}"]`)];
+        let idx = all.indexOf(el);
+        let next = e.key === 'ArrowDown' ? all[idx+1] : all[idx-1];
+        if (next) next.focus();
+    }
+}
+// ৬৪ জেলার থানার সম্পূর্ণ লিস্ট (তোমার app.py এর লিস্ট অনুযায়ী)
+const districtThanaMap = {
+    "Dhaka": ["Savar", "Dhamrai", "Keraniganj", "Nawabganj", "Dohar", "Mirpur", "Gulshan", "Mohammadpur", "Uttara", "Tejgaon", "Badda", "Motijheel", "Jatrabari", "Lalbagh", "Paltan", "Ramna", "Adabor", "Bimanbandar", "Cantonment", "Chawkbazar", "Dakshinkhan", "Darussalam", "Demra", "Dhanmondi", "Gendaria", "Hazaribagh", "Kadamtali", "Kafrul", "Kalabagan", "Kamrangirchar", "Khilgaon", "Khilkhet", "Kotwali", "Mugda", "Pallabi", "Rampura", "Rupnagar", "Sabujbagh", "Shah Ali", "Shahbagh", "Sher-e-Bangla Nagar", "Shyampur", "Sutrapur", "Turag", "Uttarkhan", "Vasantek", "Wari"],
+    "Chittagong": ["Anwara", "Banshkhali", "Boalkhali", "Chandanaish", "Fatikchhari", "Hathazari", "Karnaphuli", "Lohagara", "Mirsharai", "Patiya", "Rangunia", "Raozan", "Sandwip", "Satkania", "Sitakunda", "Kotwali", "Pahartali", "Panchlaish", "Chandgaon", "Double Mooring", "Halishahar", "Bandar", "Patenga", "Khulshi", "Bakalia", "Bayejid Bostami"],
+    "Sylhet": ["Balaganj", "Beanibazar", "Bishwanath", "Companiganj", "Dakshin Surma", "Fenchuganj", "Golapganj", "Gowainghat", "Jaintiapur", "Kanaighat", "Osmani Nagar", "Sylhet Sadar", "Zakiganj"],
+    "Rajshahi": ["Bagha", "Bagmara", "Charghat", "Durgapur", "Godagari", "Mohanpur", "Paba", "Puthia", "Tanore", "Boalia", "Rajpara", "Motihar", "Shah Makhdum"],
+    "Khulna": ["Batiaghata", "Dacope", "Dumuria", "Dighalia", "Koyra", "Paikgachha", "Phultala", "Rupsha", "Terokhada", "Daulatpur", "Khalishpur", "Khan Jahan Ali", "Kotwali", "Sonadanga", "Harintana", "Arongghata"],
+    "Barisal": ["Agailjhara", "Babuganj", "Bakerganj", "Banaripara", "Barisal Sadar", "Gournadi", "Hizla", "Mehendiganj", "Muladi", "Wazirpur"],
+    "Rangpur": ["Badarganj", "Gangachhara", "Kaunia", "Mithapukur", "Pirgachha", "Pirganj", "Rangpur Sadar", "Taraganj"],
+    "Mymensingh": ["Bhaluka", "Dhobaura", "Fulbaria", "Gaffargaon", "Gauripur", "Haluaghat", "Ishwarganj", "Mymensingh Sadar", "Muktagachha", "Nandail", "Phulpur", "Tara Khanda"],
+    "Comilla": ["Barura", "Brahmanpara", "Burichang", "Chandina", "Chauddagram", "Daudkandi", "Debidwar", "Homna", "Laksam", "Muradnagar", "Nangalkot", "Comilla Adarsha Sadar", "Meghna", "Titas", "Monohargonj", "Comilla Sadar Dakshin", "Lalmai"],
+    "Narayanganj": ["Araihazar", "Bandar", "Narayanganj Sadar", "Rupganj", "Sonargaon"],
+    "Gazipur": ["Gazipur Sadar", "Kaliakair", "Kaliganj", "Kapasia", "Sreepur"],
+    "Tangail": ["Basail", "Bhuapur", "Delduar", "Dhanbari", "Ghatail", "Gopalpur", "Kalihati", "Madhupur", "Mirzapur", "Nagarpur", "Sakhipur", "Tangail Sadar"],
+    "Bogra": ["Adamdighi", "Bogra Sadar", "Dhunat", "Dupchanchia", "Gabtali", "Kahaloo", "Nandigram", "Sariakandi", "Shajahanpur", "Sherpur", "Shibganj", "Sonatola"],
+    "Dinajpur": ["Birampur", "Birganj", "Biral", "Bochaganj", "Chirirbandar", "Phulbari", "Ghoraghat", "Hakimpur", "Kaharole", "Khansama", "Dinajpur Sadar", "Nawabganj", "Parbatipur"],
+    "Jessore": ["Abhaynagar", "Bagherpara", "Chaugachha", "Jhikargachha", "Keshabpur", "Jessore Sadar", "Manirampur", "Sharsha"],
+    "Jashore": ["Abhaynagar", "Bagherpara", "Chaugachha", "Jhikargachha", "Keshabpur", "Jessore Sadar", "Manirampur", "Sharsha"],
+    "Faridpur": ["Alfadanga", "Bhanga", "Boalmari", "Charbhadrasan", "Faridpur Sadar", "Madhukhali", "Nagarkanda", "Sadarpur", "Saltha"],
+    "Brahmanbaria": ["Akhaura", "Bancharampur", "Brahmanbaria Sadar", "Kasba", "Nabinagar", "Nasirnagar", "Sarail", "Ashuganj", "Bijoynagar"],
+    "Noakhali": ["Begumganj", "Noakhali Sadar", "Chatkhil", "Companiganj", "Hatiya", "Senbagh", "Sonaimuri", "Subarnachar", "Kabirhat"],
+    "Cox's Bazar": ["Chakaria", "Cox's Bazar Sadar", "Kutubdia", "Maheshkhali", "Ramu", "Teknaf", "Ukhia", "Pekua", "Eidgaon"],
+    "Narsingdi": ["Belabo", "Monohardi", "Narsingdi Sadar", "Palash", "Raipura", "Shibpur"],
+    "Jamalpur": ["Baksiganj", "Dewanganj", "Islampur", "Jamalpur Sadar", "Madarganj", "Melandaha", "Sarishabari"],
+    "Pabna": ["Atgharia", "Bera", "Bhangura", "Chatmohar", "Faridpur", "Ishwardi", "Santhia", "Sujanagar", "Pabna Sadar"],
+    "Sirajganj": ["Belkuchi", "Chauhali", "Kamarkhanda", "Kazipur", "Raiganj", "Shahjadpur", "Sirajganj Sadar", "Tarash", "Ullahpara"],
+    "Kushtia": ["Bheramara", "Daulatpur", "Khoksa", "Kumarkhali", "Kushtia Sadar", "Mirpur"],
+    "Manikganj": ["Daulatpur", "Ghior", "Harirampur", "Manikganj Sadar", "Saturia", "Shivalaya", "Singair"],
+    "Munshiganj": ["Gazaria", "Lohajang", "Munshiganj Sadar", "Sirajdikhan", "Sreenagar", "Tongibari"],
+    "Habiganj": ["Ajmiriganj", "Bahubal", "Baniyachong", "Chunarughat", "Habiganj Sadar", "Lakhai", "Madhabpur", "Nabiganj", "Shayestaganj"],
+    "Moulvibazar": ["Barlekha", "Kamalganj", "Kulaura", "Moulvibazar Sadar", "Rajnagar", "Sreemangal", "Juri"],
+    "Sunamganj": ["Bishwamvarpur", "Chhatak", "Derai", "Dharamapasha", "Dowarabazar", "Jagannathpur", "Jamalganj", "Sullah", "Sunamganj Sadar", "Tahirpur", "Dakshin Sunamganj", "Shantiganj"],
+    "Netrokona": ["Atpara", "Barhatta", "Durgapur", "Khaliajuri", "Kalmakanda", "Kendua", "Madan", "Mohanganj", "Netrokona Sadar", "Purbadhala"],
+    "Kishoreganj": ["Austagram", "Bajitpur", "Bhairab", "Hossainpur", "Itna", "Karimganj", "Katiadi", "Kishoreganj Sadar", "Kuliarchar", "Mithamain", "Nikli", "Pakundia", "Tarail"],
+    "Sherpur": ["Jhenaigati", "Nakla", "Nalitabari", "Sherpur Sadar", "Sreebardi"],
+    "Satkhira": ["Assasuni", "Debhata", "Kalaroa", "Kaliganj", "Satkhira Sadar", "Shyamnagar", "Tala"],
+    "Bagerhat": ["Bagerhat Sadar", "Chitalmari", "Fakirhat", "Kachua", "Mollahat", "Mongla", "Morrelganj", "Rampal", "Sarankhola"],
+    "Khagrachhari": ["Dighinala", "Khagrachhari", "Lakshmichhari", "Mahalchhari", "Manikchhari", "Matiranga", "Panchhari", "Ramgarh", "Guimara"],
+    "Rangamati": ["Bagaichhari", "Barkal", "Kawkhali", "Belaichhari", "Kaptai", "Juraichhari", "Langadu", "Naniarchar", "Rajasthali", "Rangamati Sadar"],
+    "Bandarban": ["Alikadam", "Bandarban Sadar", "Lama", "Naikhongchhari", "Rowangchhari", "Ruma", "Thanchi"],
+    "Feni": ["Chhagalnaiya", "Daganbhuiyan", "Feni Sadar", "Parshuram", "Sonagazi", "Fulgazi"],
+    "Lakshmipur": ["Kamalnagar", "Lakshmipur Sadar", "Raipur", "Ramganj", "Ramgati"],
+    "Chandpur": ["Chandpur Sadar", "Faridganj", "Haimchar", "Haziganj", "Kachua", "Matlab North", "Matlab South", "Shahrasti"],
+    "Gopalganj": ["Gopalganj Sadar", "Kashiani", "Kotalipara", "Muksudpur", "Tungipara"],
+    "Madaripur": ["Rajoir", "Madaripur Sadar", "Kalkini", "Shibchar", "Dasar"],
+    "Shariatpur": ["Bhedarganj", "Damudya", "Gosairhat", "Naria", "Shariatpur Sadar", "Zajira"],
+    "Rajbari": ["Baliakandi", "Goalandaghat", "Pangsha", "Rajbari Sadar", "Kalukhali"],
+    "Magura": ["Magura Sadar", "Mohammadpur", "Shalikha", "Sreepur"],
+    "Jhenaidah": ["Harinakunda", "Jhenaidah Sadar", "Kaliganj", "Kotchandpur", "Maheshpur", "Shailkupa"],
+    "Chuadanga": ["Alamdanga", "Chuadanga Sadar", "Damurhuda", "Jibannagar"],
+    "Meherpur": ["Gangni", "Meherpur Sadar", "Mujibnagar"],
+    "Narail": ["Kalia", "Lohagara", "Narail Sadar"],
+    "Pirojpur": ["Bhandaria", "Kawkhali", "Mathbaria", "Nazirpur", "Pirojpur Sadar", "Nesarabad", "Zianagar"],
+    "Jhalokati": ["Jhalokati Sadar", "Kathalia", "Nalchity", "Rajapur"],
+    "Patuakhali": ["Bauphal", "Dashmina", "Galachipa", "Kalapara", "Mirzaganj", "Patuakhali Sadar", "Rangabali", "Dumki"],
+    "Barguna": ["Amtali", "Bamna", "Barguna Sadar", "Betagi", "Patharghata", "Taltali"],
+    "Bhola": ["Bhola Sadar", "Burhanuddin", "Char Fasson", "Daulatkhan", "Lalmohan", "Manpura", "Tazumuddin"],
+    "Lalmonirhat": ["Aditmari", "Hatibandha", "Kaliganj", "Lalmonirhat Sadar", "Patgram"],
+    "Nilphamari": ["Dimla", "Domar", "Jaldhaka", "Kishoreganj", "Nilphamari Sadar", "Saidpur"],
+    "Gaibandha": ["Phulchhari", "Gaibandha Sadar", "Gobindaganj", "Palashbari", "Sadullapur", "Saghata", "Sundarganj"],
+    "Kurigram": ["Bhurungamari", "Char Rajibpur", "Chilmari", "Phulbari", "Kurigram Sadar", "Nageshwari", "Rajarhat", "Raomari", "Ulipur"],
+    "Thakurgaon": ["Baliadangi", "Haripur", "Pirganj", "Ranisankail", "Thakurgaon Sadar"],
+    "Panchagarh": ["Atwari", "Boda", "Debiganj", "Panchagarh Sadar", "Tetulia"],
+    "Chapainawabganj": ["Bholahat", "Gomastapur", "Nachole", "Nawabganj Sadar", "Shibganj"],
+    "Naogaon": ["Atrai", "Badalgachhi", "Manda", "Dhamoirhat", "Mohadevpur", "Naogaon Sadar", "Niamatpur", "Patnitala", "Porsha", "Raninagar", "Sapahar"],
+    "Natore": ["Baraigram", "Gurudaspur", "Lalpur", "Natore Sadar", "Singra", "Bagatipara", "Naldanga"],
+    "Joypurhat": ["Akkelpur", "Joypurhat Sadar", "Kalai", "Khetlal", "Panchbibi"]
+};
+
+// District সিলেক্ট করলে Thana লিস্ট আপডেট করার ফাংশন
+function updateThanaList() {
+    let district = document.getElementById('customer_district').value;
+    let thanaList = document.getElementById('thana_list');
+    let thanaInput = document.getElementById('customer_thana');
+    
+    // আগের অপশনগুলো ক্লিয়ার করে দিচ্ছি
+    thanaList.innerHTML = '';
+    thanaInput.value = '';
+    
+    // যদি সিলেক্ট করা জেলার থানা লিস্ট ম্যাপে থাকে, তবে সেগুলো datalist এ যোগ হবে
+    if (districtThanaMap[district]) {
+        districtThanaMap[district].forEach(function(thana) {
+            let option = document.createElement('option');
+            option.value = thana;
+            thanaList.appendChild(option);
+        });
+    }
+}
+</script>
+
+{% endblock %}

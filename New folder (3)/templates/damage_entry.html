@@ -1,0 +1,237 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="container-fluid mb-5 mt-2">
+    <h3 class="fw-bold text-danger mb-4"><i class="fas fa-heart-broken me-2"></i>Damage / Lost Stock Entry</h3>
+    
+    {% if request.args.get('undo_success') %}
+    <div class="alert alert-success fw-bold py-2 shadow-sm border-0"><i class="fas fa-check-circle me-2"></i>ড্যামেজ এন্ট্রি সফলভাবে Undo করা হয়েছে!</div>
+    {% endif %}
+
+    <div class="card border-0 shadow-sm rounded-4 mb-4 border-start border-4 border-danger">
+        <div class="card-body p-4">
+            <!-- SEARCH & ADD SECTION -->
+            <div class="row g-3 align-items-end mb-4 pb-3 border-bottom border-danger">
+                <div class="col-md-3 position-relative">
+                    <label class="small fw-bold text-muted mb-1"><i class="fas fa-search text-danger me-1"></i>Search Item</label>
+                    <input type="text" id="search_input" class="form-control border-danger fw-bold" placeholder="Type 2+ letters..." onkeyup="searchDamageProduct(this.value)" autocomplete="off">
+                    <input type="hidden" id="hidden_item_code">
+                    
+                    <div id="product_suggestion_box" class="list-group position-absolute w-100 shadow-lg rounded-3 border-danger p-1 bg-white" style="display: none; z-index: 1000; max-height: 250px; overflow-y: auto; margin-top: 4px;"></div>
+                    <div id="selected_product_display" class="mt-2 text-danger fw-bold small"></div>
+                </div>
+                
+                <div class="col-md-3">
+                    <label class="small fw-bold text-muted mb-1">Select Purchase Batch</label>
+                    <select id="batchSelect" class="form-select border-primary fw-bold text-primary">
+                        <option value="">Search item first...</option>
+                    </select>
+                </div>
+
+                <div class="col-md-2">
+                    <label class="small fw-bold text-muted mb-1">Damage Qty</label>
+                    <input type="number" id="qty_input" class="form-control border-dark fw-bold text-center text-danger" placeholder="0" min="1">
+                </div>
+
+                <div class="col-md-2">
+                    <label class="small fw-bold text-muted mb-1">Reason</label>
+                    <input type="text" id="reason_input" class="form-control" placeholder="e.g. Broken">
+                </div>
+                
+                <div class="col-md-2">
+                    <button type="button" class="btn btn-warning w-100 fw-bold shadow-sm" onclick="addDamageRow()">
+                        <i class="fas fa-plus me-1"></i> Add to List
+                    </button>
+                </div>
+            </div>
+
+            <!-- TEMPORARY TABLE -->
+            <form method="POST" action="/damage_entry" id="damageSubmitForm">
+                <div class="table-responsive mb-3">
+                    <table class="table table-bordered align-middle text-center shadow-sm" id="damageListTable">
+                        <thead class="bg-light text-dark">
+                            <tr><th class="text-start">Product Details</th><th>Batch / Buy Price</th><th>Qty to Damage</th><th>Reason</th><th>Action</th></tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+                <div class="text-end mt-3">
+                    <button type="submit" class="btn btn-danger px-5 py-2 fw-bold fs-5 shadow" id="submitAllBtn" disabled>
+                        <i class="fas fa-save me-2"></i> Submit All Damages
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 🔴 LOGS TABLE WITH SEARCH & DATE FILTER -->
+    <div class="card border-0 shadow-sm rounded-4 mt-5">
+        <div class="card-header bg-dark text-white fw-bold d-flex flex-column flex-lg-row justify-content-between align-items-center gap-3 p-3">
+            <div class="fs-5"><i class="fas fa-history text-warning me-2"></i>Damage Logs</div>
+            
+            <form method="GET" action="/damage_entry" class="d-flex align-items-center gap-2 flex-wrap m-0">
+                <input type="text" name="search_q" class="form-control form-control-sm border-info" placeholder="🔍 Search Name/Code" value="{{ search_q }}" style="max-width: 180px;">
+                <input type="date" name="start_date" class="form-control form-control-sm border-info" value="{{ start_date }}">
+                <span class="text-muted fw-bold">→</span>
+                <input type="date" name="end_date" class="form-control form-control-sm border-info" value="{{ end_date }}">
+                <button type="submit" class="btn btn-sm btn-info fw-bold text-dark px-3"><i class="fas fa-search"></i> Search</button>
+                <a href="/damage_entry" class="btn btn-sm btn-outline-light px-2" title="Clear Filters"><i class="fas fa-redo"></i></a>
+            </form>
+        </div>
+        
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0 text-center">
+                <thead class="bg-light text-dark">
+                    <tr><th>Date</th><th>Entry By</th><th>Item Name</th><th>Qty Lost</th><th>Loss Value</th><th>Reason</th><th>Action</th></tr>
+                </thead>
+                <tbody>
+                    {% for l in logs %}
+                    <tr>
+                        <td class="text-muted small fw-bold">{{ l.date.split()[0] }}</td>
+                        <td class="small fw-bold text-primary"><i class="fas fa-user-shield me-1"></i>{{ l.username if l.username else 'System' }}</td>
+                        <td class="fw-bold text-dark">{{ l.item_name }} <br><span class="badge bg-secondary">{{ l.item_code }}</span></td>
+                        <td class="fw-bold text-danger fs-6">{{ l.qty }}</td>
+                        <td class="fw-bold text-danger">৳ {{ l.loss_amount | int }}</td>
+                        <td class="text-muted small">{{ l.reason }}</td>
+                        <td>
+                            <form method="POST" action="/undo_damage/{{ l.id }}" onsubmit="return confirm('এই ড্যামেজ মুছে স্টক ফেরত দেওয়া হবে। নিশ্চিত?');">
+                                <button type="submit" class="btn btn-outline-danger btn-sm fw-bold shadow-sm"><i class="fas fa-undo"></i> Undo</button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="7" class="text-center py-5 text-muted fw-bold"><i class="fas fa-box-open fa-2x mb-3 d-block opacity-50"></i>কোনো ডাটা পাওয়া যায়নি!</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+    // 🚀 LIVE API SEARCH (SUPER FAST) - No freezing browser anymore!
+    function searchDamageProduct(val) {
+        val = val.trim();
+        let box = document.getElementById('product_suggestion_box');
+        
+        if(val.length < 2) { 
+            box.style.display = 'none'; 
+            box.innerHTML = '';
+            return; 
+        }
+
+        // Backend থেকে সরাসরি ডাটা আনবে 
+        fetch('/api/get_product_variants?name=' + encodeURIComponent(val))
+        .then(res => res.json())
+        .then(data => {
+            box.innerHTML = '';
+            if(data.length === 0) {
+                box.style.display = 'none';
+                return;
+            }
+            
+            data.forEach(p => {
+                let imgTag = `<div class="bg-light border rounded d-flex align-items-center justify-content-center text-muted" style="width: 45px; height: 45px; margin-right: 12px; flex-shrink: 0;"><i class="fas fa-box fs-4"></i></div>`;
+                let variantText = (p.color || p.size) ? `<span class="badge bg-info text-dark ms-1">${p.color} ${p.size}</span>` : "";
+
+                let btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = "list-group-item list-group-item-action border-0 border-bottom mb-1 p-2 d-flex align-items-center";
+                
+                btn.innerHTML = `
+                    ${imgTag}
+                    <div class="flex-grow-1 text-start" style="line-height: 1.3; overflow: hidden;">
+                        <div class="fw-bold text-dark text-truncate" style="font-size: 14px;">${p.item_name} ${variantText}</div>
+                        <small class="text-danger fw-bold"><i class="fas fa-barcode me-1"></i>${p.item_code}</small>
+                    </div>
+                    <div class="text-end ms-2" style="flex-shrink: 0;">
+                        <span class="badge bg-dark fs-6"><i class="fas fa-cubes me-1"></i>${p.stock}</span>
+                    </div>
+                `;
+                
+                btn.onclick = function() {
+                    document.getElementById('search_input').value = p.item_name;
+                    document.getElementById('hidden_item_code').value = p.item_code;
+                    document.getElementById('selected_product_display').innerHTML = `✅ Selected: ${p.item_name} <span class="badge bg-dark">${p.item_code}</span>`;
+                    box.style.display = 'none';
+                    fetchBatches(); 
+                };
+                box.appendChild(btn);
+            });
+            box.style.display = 'block';
+        });
+    }
+
+    document.addEventListener('click', function(e) {
+        let box = document.getElementById('product_suggestion_box');
+        let searchInput = document.getElementById('search_input');
+        if (box && searchInput && !box.contains(e.target) && e.target !== searchInput) {
+            box.style.display = 'none';
+        }
+    });
+
+    function fetchBatches() {
+        let code = document.getElementById('hidden_item_code').value;
+        if(code.length < 2) return;
+        
+        let batchSelect = document.getElementById('batchSelect');
+        batchSelect.innerHTML = '<option>Loading...</option>';
+        
+        fetch('/api/get_product_batches?item_code=' + encodeURIComponent(code))
+        .then(res => res.json())
+        .then(data => {
+            if(data.status === 'success' && data.batches.length > 0) {
+                let opts = '';
+                data.batches.forEach((b, index) => {
+                    opts += `<option value="${b.buy_price}" class="fw-bold">Date: ${b.date.split()[0]} | Price: ৳${b.buy_price}</option>`;
+                });
+                batchSelect.innerHTML = opts;
+            } else {
+                batchSelect.innerHTML = '<option value="">No history. Manual entry.</option>';
+            }
+        });
+    }
+
+    function addDamageRow() {
+        let code = document.getElementById('hidden_item_code').value;
+        let name = document.getElementById('search_input').value;
+        let batchSelect = document.getElementById('batchSelect');
+        let batchVal = batchSelect.value;
+        let batchText = batchSelect.options[batchSelect.selectedIndex] ? batchSelect.options[batchSelect.selectedIndex].text : '';
+        let qty = document.getElementById('qty_input').value;
+        let reason = document.getElementById('reason_input').value;
+
+        if(!code || !name) { alert("❌ আগে প্রোডাক্ট সার্চ করে সিলেক্ট করুন!"); return; }
+        if(!qty || qty <= 0) { alert("❌ Damage Quantity দিতে হবে!"); return; }
+        if(!reason) { alert("❌ Reason (কারণ) লিখতে হবে!"); return; }
+
+        let tr = document.createElement('tr');
+        tr.innerHTML = `
+            <td class="text-start">
+                <input type="hidden" name="item_code[]" value="${code}">
+                <input type="hidden" name="item_name[]" value="${name}">
+                <span class="fw-bold d-block">${name}</span><span class="badge bg-dark">${code}</span>
+            </td>
+            <td><input type="hidden" name="batch_price[]" value="${batchVal}"><span class="text-muted fw-bold">${batchText}</span></td>
+            <td><input type="hidden" name="qty[]" value="${qty}"><b class="fs-5 text-danger">${qty}</b></td>
+            <td><input type="hidden" name="reason[]" value="${reason}"><span class="text-muted">${reason}</span></td>
+            <td><button type="button" class="btn btn-outline-danger btn-sm fw-bold shadow-sm" onclick="this.closest('tr').remove(); checkTable();"><i class="fas fa-trash"></i></button></td>
+        `;
+
+        document.querySelector('#damageListTable tbody').appendChild(tr);
+        checkTable();
+
+        document.getElementById('hidden_item_code').value = '';
+        document.getElementById('search_input').value = '';
+        document.getElementById('selected_product_display').innerHTML = '';
+        document.getElementById('batchSelect').innerHTML = '<option value="">Search item first...</option>';
+        document.getElementById('qty_input').value = '';
+        document.getElementById('search_input').focus();
+    }
+
+    function checkTable() {
+        let rowCount = document.querySelectorAll('#damageListTable tbody tr').length;
+        document.getElementById('submitAllBtn').disabled = (rowCount === 0);
+    }
+</script>
+{% endblock %}

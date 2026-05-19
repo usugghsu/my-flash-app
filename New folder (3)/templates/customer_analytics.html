@@ -1,0 +1,180 @@
+{% extends 'base.html' %}
+{% block head %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+.acard{border-radius:14px;border:none;box-shadow:0 2px 12px rgba(0,0,0,.06);padding:24px;background:white;}
+.dist-row{border-radius:10px;padding:14px 18px;margin-bottom:8px;background:#fafafa;border:1px solid #f0f0f0;transition:.2s;}
+.dist-row:hover{background:#f0f4ff;border-color:#c5d0ff;}
+.item-chip{display:inline-block;background:#e8f5e9;color:#1a7a4a;border-radius:6px;padding:2px 9px;font-size:12px;font-weight:700;margin:2px;}
+.rank-badge{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;flex-shrink:0;}
+.src-bar{height:10px;border-radius:5px;background:linear-gradient(90deg,#4e73df,#1cc88a);}
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid mt-3 mb-5 px-3 px-md-4">
+
+  <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+    <div>
+      <h3 class="fw-bold mb-0"><i class="fas fa-map-marked-alt me-2 text-danger"></i>Customer Analytics</h3>
+      <div class="small text-muted">কোথায় থেকে কত order — কোন পণ্য কোথায় বেশি যায়</div>
+    </div>
+    <div class="d-flex gap-2">
+      <a href="/customers" class="btn btn-outline-secondary fw-bold btn-sm">Customers</a>
+      <a href="/financial_report" class="btn btn-outline-primary fw-bold btn-sm">Financial Report</a>
+    </div>
+  </div>
+
+  <!-- Summary KPIs -->
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+      <div class="acard text-center">
+        <div class="small text-muted fw-bold">মোট জেলা</div>
+        <div class="fw-bold fs-3 text-primary">{{ district_data|length }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="acard text-center">
+        <div class="small text-muted fw-bold">সর্বোচ্চ Order</div>
+        <div class="fw-bold fs-4 text-danger">📍 {{ district_data[0].district if district_data else '-' }}</div>
+        <div class="small text-muted">{{ district_data[0].orders if district_data else 0 }} টি</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="acard text-center">
+        <div class="small text-muted fw-bold">সর্বোচ্চ Revenue</div>
+        {% set top_rev = district_data | sort(attribute='revenue', reverse=True) | first %}
+        <div class="fw-bold fs-4 text-success">📍 {{ top_rev.district if top_rev else '-' }}</div>
+        <div class="small text-muted">৳{{ top_rev.revenue|int if top_rev else 0 }}</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="acard text-center">
+        <div class="small text-muted fw-bold">Order Sources</div>
+        <div class="fw-bold fs-3 text-warning">{{ source_stats|length }}</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-4">
+    <!-- District Breakdown -->
+    <div class="col-lg-8">
+      <div class="acard">
+        <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+          <div class="fw-bold fs-5"><i class="fas fa-map-marker-alt me-2 text-danger"></i>জেলাভিত্তিক বিশ্লেষণ</div>
+          <input type="text" id="distSearch" class="form-control form-control-sm border-primary" placeholder="জেলা খুঁজুন..." style="max-width:180px;" onkeyup="filterRows()">
+        </div>
+
+        {% if district_data %}
+          {% set max_orders = district_data[0].orders %}
+          <div id="distRows">
+          {% for d in district_data %}
+          <div class="dist-row dist-item">
+            <div class="d-flex align-items-start gap-3">
+              <!-- Rank -->
+              <div class="rank-badge" style="background:{% if loop.index==1 %}#f39c12{% elif loop.index==2 %}#bdc3c7{% elif loop.index==3 %}#cd6133{% else %}#3498db{% endif %};color:white;">
+                {{ loop.index }}
+              </div>
+              <div class="flex-grow-1">
+                <div class="d-flex justify-content-between align-items-start">
+                  <div>
+                    <div class="fw-bold fs-6">{{ d.district }}</div>
+                    <div class="small text-muted">{{ d.customers }} জন customer • ৳{{ d.revenue|int }}</div>
+                  </div>
+                  <div class="text-end">
+                    <div class="fw-bold text-primary fs-5">{{ d.orders }}</div>
+                    <div class="small text-muted">অর্ডার</div>
+                  </div>
+                </div>
+                <!-- Progress bar -->
+                <div style="background:#f0f0f0;border-radius:4px;height:6px;margin:6px 0;">
+                  <div class="src-bar" style="width:{{ ((d.orders/max_orders)*100)|int }}%;height:6px;border-radius:4px;"></div>
+                </div>
+                <!-- Top products -->
+                {% if d.products %}
+                <div class="mt-1">
+                  <span class="small text-muted fw-bold me-1">বেশি order:</span>
+                  {% for p in d.products[:4] %}
+                  <span class="item-chip">{{ p.item }} <span style="opacity:.7;">({{ p.qty }})</span></span>
+                  {% endfor %}
+                </div>{% endif %}
+              </div>
+            </div>
+          </div>
+          {% endfor %}
+          </div>
+        {% else %}
+          <div class="text-center py-5 text-muted">
+            <i class="fas fa-map-marker-alt fa-3x mb-3 d-block opacity-20"></i>
+            Invoice-এ District দিলে এখানে analytics দেখাবে।
+          </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Right column: Source + Chart -->
+    <div class="col-lg-4">
+      <!-- Order Sources -->
+      <div class="acard mb-4">
+        <div class="fw-bold fs-6 mb-3"><i class="fas fa-share-alt me-2 text-primary"></i>Order Source Breakdown</div>
+        {% if source_stats %}
+          {% set max_src = source_stats[0].orders %}
+          {% for s in source_stats %}
+          <div class="mb-3">
+            <div class="d-flex justify-content-between small fw-bold mb-1">
+              <span>{% if 'facebook' in s.src.lower() %}📘{% elif 'whatsapp' in s.src.lower() %}📱{% elif 'website' in s.src.lower() %}🌐{% elif 'shop' in s.src.lower() or 'direct' in s.src.lower() %}🏪{% else %}📦{% endif %} {{ s.src }}</span>
+              <span class="text-primary">{{ s.orders }} টি</span>
+            </div>
+            <div style="background:#f0f0f0;border-radius:4px;height:10px;">
+              <div class="src-bar" style="width:{{ ((s.orders/max_src)*100)|int }}%;height:10px;border-radius:4px;"></div>
+            </div>
+            <div class="small text-muted text-end">৳{{ s.revenue|int }}</div>
+          </div>
+          {% endfor %}
+        {% else %}
+          <div class="text-muted text-center py-3 small">Data নেই</div>
+        {% endif %}
+      </div>
+
+      <!-- Top District Donut -->
+      <div class="acard">
+        <div class="fw-bold fs-6 mb-3"><i class="fas fa-chart-pie me-2 text-warning"></i>Top 6 জেলা (Order %)</div>
+        <canvas id="distChart" height="200"></canvas>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+function filterRows() {
+    const q = document.getElementById('distSearch').value.toLowerCase();
+    document.querySelectorAll('.dist-item').forEach(row => {
+        row.style.display = row.innerText.toLowerCase().includes(q) ? '' : 'none';
+    });
+}
+
+// Donut chart
+const topDist = {{ district_data[:6] | tojson }};
+if (topDist.length > 0) {
+    new Chart(document.getElementById('distChart'), {
+        type: 'doughnut',
+        data: {
+            labels: topDist.map(d => d.district),
+            datasets: [{
+                data: topDist.map(d => d.orders),
+                backgroundColor: ['#4e73df','#1cc88a','#e74a3b','#f6c23e','#36b9cc','#858796'],
+                borderWidth: 2, borderColor: '#fff'
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: {
+                legend: { position: 'bottom', labels: { font: { size: 12 }, padding: 8 } },
+                tooltip: { callbacks: { label: ctx => ` ${ctx.label}: ${ctx.raw} অর্ডার` } }
+            }
+        }
+    });
+}
+</script>
+{% endblock %}

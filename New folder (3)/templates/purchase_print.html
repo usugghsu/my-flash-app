@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Memo - {{ purchase.pur_no }}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style> body { background: #fff; padding: 20px; font-family: sans-serif; color: black; } @media print { .no-print { display: none; } } </style>
+</head>
+<body onload="window.print()">
+    <div class="text-center mb-4">
+        <h2 class="fw-bold">{{ shop_name }}</h2>
+        <h5 class="text-muted">Purchase Memo</h5>
+    </div>
+    
+    <div class="row mb-4 border-bottom pb-3">
+        <div class="col-6">
+            <b>Supplier:</b> {{ purchase.party_name }}<br>
+            <b>Memo/Challan:</b> {{ purchase.memo_no }}
+        </div>
+        <div class="col-6 text-end">
+            <b>Date:</b> {{ purchase.date.split(' ')[0] }}<br>
+            <b>System ID:</b> {{ purchase.pur_no }}
+        </div>
+    </div>
+
+    <table class="table table-bordered text-center">
+        <thead class="table-light"><tr><th>SL</th><th class="text-start">Product Description</th><th>Qty</th><th>Unit Price ৳</th><th>Total ৳</th></tr></thead>
+        <tbody>
+            {% for item in items %}
+            <tr><td>{{ loop.index }}</td><td class="text-start">{{ item.item_name }} <br><small class="text-muted">{{ item.item_code }}</small></td><td>{{ item.qty }}</td><td>{{ item.buy_price }}</td><td>{{ item.total }}</td></tr>
+            {% endfor %}
+        </tbody>
+        <tfoot class="fw-bold">
+            <tr><td colspan="4" class="text-end">Total Bill:</td><td>৳{{ purchase.total_cost }}</td></tr>
+            <tr><td colspan="4" class="text-end text-success">Paid Amount:</td><td class="text-success">৳{{ purchase.paid_amount }}</td></tr>
+            <tr><td colspan="4" class="text-end text-danger">Due Amount:</td><td class="text-danger">৳{{ purchase.due_amount }}</td></tr>
+        </tfoot>
+    </table>
+    
+    <div class="text-center mt-5 no-print"><button class="btn btn-primary" onclick="window.print()">Print Again</button> <button class="btn btn-secondary" onclick="window.close()">Close</button></div>
+</body>
+</html>

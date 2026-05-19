@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+
+{% block head %}
+<style>
+    /* কার্ডগুলো ভেসে ওঠার অ্যানিমেশন */
+    .module-card {
+        border: none;
+        border-radius: 12px;
+        background: #ffffff;
+        box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+        transition: all 0.3s ease-in-out;
+        text-align: center;
+        padding: 30px 20px;
+        position: relative;
+        overflow: hidden;
+    }
+    
+    .module-card:hover {
+        transform: translateY(-10px); /* উপরের দিকে ভেসে উঠবে */
+        box-shadow: 0 15px 25px rgba(17, 85, 204, 0.15); /* সুন্দর শ্যাডো */
+        border-bottom: 4px solid #f6c23e; /* নিচে একটা হলুদ বর্ডার আসবে */
+    }
+
+    .module-icon {
+        font-size: 45px;
+        margin-bottom: 15px;
+        display: inline-block;
+    }
+
+    .module-title {
+        font-size: 18px;
+        font-weight: 800;
+        color: #333;
+        margin-bottom: 10px;
+    }
+
+    .module-btn {
+        background: #1155cc;
+        color: white;
+        border-radius: 6px;
+        font-weight: 600;
+        padding: 8px 20px;
+        text-decoration: none;
+        transition: 0.3s;
+        display: inline-block;
+        margin-top: 10px;
+    }
+
+    .module-btn:hover {
+        background: #f6c23e;
+        color: #1155cc;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid">
+    <!-- পেজের টাইটেল -->
+    <div class="d-flex align-items-center mb-4 pb-2" style="border-bottom: 2px dashed #ddd;">
+        <span style="font-size: 30px; margin-right: 15px;">💵</span>
+        <h2 style="font-weight: 800; color: #1155cc; margin: 0;">Billing & Sales Dashboard</h2>
+    </div>
+
+    <!-- কার্ডগুলো -->
+    <div class="row mt-4">
+        
+        <!-- অপশন ১: Due Collection -->
+        <div class="col-md-4 mb-4">
+            <div class="module-card">
+                <div class="module-icon">💰</div>
+                <div class="module-title">Due Collection</div>
+                <p class="text-muted" style="font-size: 13px;">Manage and collect all customer dues</p>
+                <a href="/due_collection" class="module-btn">Open Module <i class="fas fa-arrow-right ms-1"></i></a>
+            </div>
+        </div>
+
+        <!-- অপশন ২: Return & Exchange -->
+        <div class="col-md-4 mb-4">
+            <div class="module-card">
+                <div class="module-icon">🔄</div>
+                <div class="module-title">Return & Exchange</div>
+                <p class="text-muted" style="font-size: 13px;">Process customer returns and product exchanges</p>
+                <a href="/return_exchange" class="module-btn">Open Module <i class="fas fa-arrow-right ms-1"></i></a>
+            </div>
+        </div>
+
+        <!-- তুমি চাইলে আরও অপশন অ্যাড করতে পারো -->
+        <div class="col-md-4 mb-4">
+            <div class="module-card" style="background: linear-gradient(135deg, #fdfbfb 0%, #ebedee 100%);">
+                <div class="module-icon">➕</div>
+                <div class="module-title">Quick Invoice</div>
+                <p class="text-muted" style="font-size: 13px;">Create a new bill instantly</p>
+                <a href="/invoice/new" class="module-btn" style="background: #28a745;">Create Now <i class="fas fa-plus ms-1"></i></a>
+            </div>
+        </div>
+
+    </div>
+</div>
+{% endblock %}

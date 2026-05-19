@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Invoice #{{ invoice_no }}</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root {
+            --primary: #1e3a8a;
+            --text-dark: #1e293b;
+            --text-muted: #64748b;
+            --border-light: #e2e8f0;
+            --bg-light: #f8fafc;
+            --success: #16a34a;
+            --warning: #ca8a04;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Inter', Arial, sans-serif;
+            background: #e2e8f0;
+            color: var(--text-dark);
+            min-height: 100vh;
+            padding: 30px 16px;
+        }
+
+        /* ── Action Bar ── */
+        .action-bar {
+            max-width: 850px;
+            margin: 0 auto 20px;
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end;
+        }
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 20px;
+            border-radius: 6px;
+            font-weight: 600;
+            font-size: 14px;
+            cursor: pointer;
+            border: none;
+            text-decoration: none;
+            transition: 0.2s;
+        }
+        .btn-print { background: var(--primary); color: #fff; }
+        .btn-print:hover { background: #152c69; }
+        .btn-back { background: #fff; color: var(--text-dark); border: 1px solid var(--border-light); }
+        .btn-back:hover { background: var(--bg-light); }
+
+        /* ── Invoice Paper ── */
+        .invoice-box {
+            max-width: 850px;
+            margin: 0 auto;
+            background: #fff;
+            border-radius: 8px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+            overflow: hidden;
+            border-top: 6px solid var(--primary);
+        }
+
+        .invoice-content { padding: 40px; }
+
+        /* ── Header ── */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            border-bottom: 2px solid var(--border-light);
+            padding-bottom: 25px;
+            margin-bottom: 25px;
+        }
+        .brand-col { display: flex; align-items: center; gap: 15px; }
+        .logo-img { width: 70px; height: 70px; border-radius: 8px; object-fit: cover; border: 1px solid var(--border-light); }
+        .logo-placeholder { width: 70px; height: 70px; background: var(--bg-light); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 26px; color: var(--text-muted); border: 1px solid var(--border-light); }
+        .shop-info h1 { font-size: 22px; color: var(--text-dark); margin-bottom: 4px; font-weight: 700; }
+        .shop-info p { font-size: 13px; color: var(--text-muted); font-weight: 500; }
+        .invoice-meta { text-align: right; }
+        .invoice-meta h2 { font-size: 26px; color: var(--primary); letter-spacing: 1px; margin-bottom: 5px; font-weight: 800; }
+        .invoice-meta p { font-size: 15px; font-weight: 600; color: var(--text-muted); }
+
+        /* ── Delivery Type Badge ── */
+        .delivery-type-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 4px;
+        }
+        .dtype-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 0.3px;
+        }
+        .dtype-pickup  { background: #dcfce7; border: 1px solid #86efac; color: #15803d; }
+        .dtype-cod     { background: #dbeafe; border: 1px solid #93c5fd; color: #1d4ed8; }
+        .dtype-advance { background: #fef9c3; border: 1px solid #fde047; color: #854d0e; }
+
+        /* ── Info Grid ── */
+        .info-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+            margin-bottom: 25px;
+        }
+        .info-box { background: #fff; border: 1px solid var(--border-light); border-radius: 8px; padding: 18px; }
+        .box-title { font-size: 11px; text-transform: uppercase; font-weight: 700; color: var(--primary); margin-bottom: 10px; display: flex; align-items: center; gap: 6px; border-bottom: 1px solid var(--border-light); padding-bottom: 8px; }
+        .customer-name { font-size: 16px; font-weight: 700; margin-bottom: 8px; color: var(--text-dark); }
+        .info-line { font-size: 13px; color: var(--text-muted); margin-bottom: 5px; display: flex; align-items: flex-start; gap: 8px; }
+        .info-line i { margin-top: 3px; font-size: 11px; }
+
+        /* ── Table ── */
+        .table-wrapper { border: 1px solid var(--border-light); border-radius: 8px; overflow: hidden; margin-bottom: 25px; }
+        table { width: 100%; border-collapse: collapse; }
+        thead { background: var(--bg-light); border-bottom: 1px solid var(--border-light); }
+        th { padding: 11px 14px; text-align: left; font-size: 12px; color: var(--text-dark); font-weight: 700; text-transform: uppercase; }
+        th:last-child, th:nth-child(3), th:nth-child(4) { text-align: center; }
+        th:last-child { text-align: right; }
+        td { padding: 11px 14px; font-size: 13px; border-bottom: 1px solid var(--border-light); color: var(--text-dark); }
+        tbody tr:last-child td { border-bottom: none; }
+        td:first-child { font-weight: 600; color: var(--text-muted); text-align: center; }
+        td:nth-child(3), td:nth-child(4) { text-align: center; }
+        td:last-child { text-align: right; font-weight: 600; }
+        td:nth-child(2) { font-weight: 600; }
+
+        /* ── Summary ── */
+        .summary-section { display: flex; justify-content: flex-end; margin-bottom: 25px; }
+        .summary-box { width: 300px; border: 1px solid var(--border-light); border-radius: 8px; overflow: hidden; }
+        .sum-line { display: flex; justify-content: space-between; padding: 10px 15px; font-size: 13px; border-bottom: 1px solid var(--border-light); }
+        .sum-line .lbl { color: var(--text-muted); }
+        .sum-line .val { font-weight: 600; }
+        .sum-total { background: var(--primary); padding: 14px 15px; display: flex; justify-content: space-between; align-items: center; }
+        .sum-total .lbl { font-size: 14px; font-weight: 700; color: #fff; }
+        .sum-total .val { font-size: 20px; font-weight: 800; color: #fff; }
+
+        .payment-info {
+            margin-top: 10px;
+            width: 300px;
+            margin-left: auto;
+        }
+        .pay-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 15px;
+            font-size: 13px;
+            border-radius: 6px;
+            margin-bottom: 6px;
+            font-weight: 600;
+        }
+        .pay-advance { background: #dcfce7; color: #15803d; border: 1px solid #86efac; }
+        .pay-due     { background: #fef9c3; color: #854d0e; border: 1px solid #fde047; }
+
+        /* ── Terms ── */
+        .terms-box { background: var(--bg-light); border: 1px solid var(--border-light); border-radius: 8px; padding: 14px; margin-bottom: 25px; }
+        .terms-title { font-size: 11px; font-weight: 700; color: var(--primary); text-transform: uppercase; margin-bottom: 6px; }
+        .terms-text { font-size: 11px; color: var(--text-muted); white-space: pre-wrap; line-height: 1.6; }
+
+        /* ── Footer ── */
+        .footer { text-align: center; border-top: 1px solid var(--border-light); padding-top: 18px; }
+        .footer p { font-size: 13px; color: var(--text-muted); font-weight: 500; }
+        .footer h4 { font-size: 15px; color: var(--primary); margin-top: 4px; font-weight: 700; }
+
+        /* ── Print ── */
+        @media print {
+            @page { size: A4; margin: 0; }
+            body { background: #fff; padding: 0; }
+            .action-bar { display: none; }
+            .invoice-box {
+                max-width: 100%;
+                border-radius: 0;
+                box-shadow: none;
+                border-top: 4px solid var(--primary);
+                height: 297mm;
+                overflow: hidden;
+            }
+            .sum-total { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            .dtype-pickup, .dtype-cod, .dtype-advance,
+            .pay-advance, .pay-due, .terms-box {
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+        }
+    </style>
+    <script>
+        // ✅ Auto-scale: content বেশি হলে print এ 1 পেজে ফিট করবে
+        window.addEventListener('beforeprint', function() {
+            const box = document.querySelector('.invoice-box');
+            if (!box) return;
+            box.style.transform = '';
+            box.style.transformOrigin = '';
+            box.style.marginBottom = '';
+            const A4H = 297 * 3.7795;
+            const actualH = box.scrollHeight;
+            if (actualH > A4H) {
+                const scale = A4H / actualH;
+                box.style.transformOrigin = 'top left';
+                box.style.transform = `scale(${scale})`;
+                box.style.marginBottom = `-${actualH * (1 - scale)}px`;
+            }
+        });
+        window.addEventListener('afterprint', function() {
+            const box = document.querySelector('.invoice-box');
+            if (box) { box.style.transform = ''; box.style.transformOrigin = ''; box.style.marginBottom = ''; }
+        });
+    </script>
+</head>
+<body>
+
+<div class="action-bar">
+    <a href="javascript:window.close()" class="btn btn-back"><i class="fas fa-times"></i> বন্ধ করুন</a>
+    <button onclick="window.print()" class="btn btn-print"><i class="fas fa-print"></i> Print Invoice</button>
+</div>
+
+<div class="invoice-box">
+    <div class="invoice-content">
+
+        <!-- Header -->
+        <div class="header">
+            <div class="brand-col">
+                {% if logo_url %}
+                <img src="{{ logo_url }}" class="logo-img" alt="Logo">
+                {% else %}
+                <div class="logo-placeholder"><i class="fas fa-store"></i></div>
+                {% endif %}
+                <div class="shop-info">
+                    <h1>{{ shop_name }}</h1>
+                    <p>{{ order_source or 'Official Invoice' }}</p>
+                </div>
+            </div>
+            <div class="invoice-meta">
+                <h2>INVOICE</h2>
+                <p># {{ invoice_no }}</p>
+            </div>
+        </div>
+
+        <!-- Info Grid -->
+        <div class="info-grid">
+            <div class="info-box">
+                <div class="box-title"><i class="fas fa-user-circle"></i> Billed To</div>
+                <div class="customer-name">{{ c_name }}</div>
+                <div class="info-line"><i class="fas fa-phone-alt"></i> {{ mobile }}</div>
+                <div class="info-line"><i class="fas fa-map-marker-alt"></i> {{ address }}</div>
+                {% if delivery_area %}
+                <div class="info-line"><i class="fas fa-city"></i> {{ delivery_area }}</div>
+                {% endif %}
+            </div>
+
+            <div class="info-box">
+                <div class="box-title"><i class="fas fa-truck-fast"></i> Delivery Details</div>
+
+                <!-- ✅ ৩ ধরনের Delivery Type -->
+                {% if delivery_type == 'shop_pickup' %}
+                <div class="dtype-badge dtype-pickup" style="margin-bottom:10px">
+                    <i class="fas fa-store"></i> Shop Pickup
+                </div>
+                {% elif delivery_type == 'courier_advance' %}
+                <div class="dtype-badge dtype-advance" style="margin-bottom:10px">
+                    <i class="fas fa-money-bill-wave"></i> Advance + COD
+                </div>
+                {% else %}
+                <div class="dtype-badge dtype-cod" style="margin-bottom:10px">
+                    <i class="fas fa-motorcycle"></i> Cash on Delivery (COD)
+                </div>
+                {% endif %}
+
+                {% if courier_source and courier_source != 'Shop Pickup' %}
+                <div class="info-line"><i class="fas fa-shipping-fast"></i> Courier: {{ courier_source }}</div>
+                {% endif %}
+
+                {% if courier_charge and courier_charge > 0 %}
+                <div class="info-line" style="justify-content:space-between; margin-top:8px; border-top:1px dashed var(--border-light); padding-top:8px;">
+                    <span>Delivery Charge:</span>
+                    <span style="font-weight:600; color:var(--text-dark);">Tk {{ courier_charge }}</span>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Items Table -->
+        <div class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th style="width:45px; text-align:center">#</th>
+                        <th>Product</th>
+                        <th>Qty</th>
+                        <th>Unit Price</th>
+                        <th>Total</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in items %}
+                    <tr>
+                        <td>{{ loop.index }}</td>
+                        <td>{{ item.item_name if item.item_name else item.name }}</td>
+                        <td>{{ item.qty }}</td>
+                        <td>Tk {{ item.price }}</td>
+                        <td>Tk {{ item.total }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Summary -->
+        <div class="summary-section">
+            <div>
+                <div class="summary-box">
+                    <div class="sum-line">
+                        <span class="lbl">Subtotal</span>
+                        <span class="val">Tk {{ subtotal }}</span>
+                    </div>
+                    {% if discount and discount > 0 %}
+                    <div class="sum-line">
+                        <span class="lbl">Discount</span>
+                        <span class="val" style="color:var(--success)">- Tk {{ discount }}</span>
+                    </div>
+                    {% endif %}
+                    {% if courier_charge and courier_charge > 0 and courier_source != 'Shop Pickup' %}
+                    <div class="sum-line">
+                        <span class="lbl">Delivery Fee</span>
+                        <span class="val">+ Tk {{ courier_charge }}</span>
+                    </div>
+                    {% endif %}
+                    <div class="sum-total">
+                        <span class="lbl">Total Payable</span>
+                        <span class="val">Tk {{ net_payable }}</span>
+                    </div>
+                </div>
+
+                {% if paid_amount and paid_amount > 0 %}
+                <div class="payment-info">
+                    <div class="pay-row pay-advance">
+                        <span>Advance Paid{% if advance_method %} ({{ advance_method }}){% endif %}</span>
+                        <span>Tk {{ paid_amount }}</span>
+                    </div>
+                    <div class="pay-row pay-due">
+                        <span>Due on Delivery</span>
+                        <span>Tk {{ net_payable - paid_amount }}</span>
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Terms & Conditions -->
+        {% if global_terms %}
+        <div class="terms-box">
+            <div class="terms-title"><i class="fas fa-file-contract"></i> Terms & Conditions</div>
+            <div class="terms-text">{{ global_terms }}</div>
+        </div>
+        {% endif %}
+
+        <!-- Footer -->
+        <div class="footer">
+            <p>Thank you for your business!</p>
+            <h4>{{ shop_name }}</h4>
+        </div>
+
+    </div>
+</div>
+
+</body>
+</html>

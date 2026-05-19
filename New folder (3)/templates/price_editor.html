@@ -1,0 +1,334 @@
+{% extends 'base.html' %}
+{% block content %}
+<style>
+    /* Toggle Switch Custom CSS for Modal */
+    .form-switch .form-check-input { width: 2.5em; height: 1.2em; cursor: pointer; }
+    .form-switch .form-check-input:checked { background-color: #1cc88a; border-color: #1cc88a; }
+</style>
+
+<div class="container-fluid mt-2 mb-5">
+    
+    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+        <h3 class="fw-bold text-dark m-0"><i class="fas fa-edit text-primary me-2"></i>Master Product Editor</h3>
+        <div class="d-flex gap-2">
+            <a href="/damage_entry" class="btn btn-outline-danger fw-bold"><i class="fas fa-heart-broken me-2"></i>Damage Entry</a>
+            <a href="/stock" class="btn btn-outline-primary fw-bold"><i class="fas fa-box me-2"></i>View Stock</a>
+        </div>
+    </div>
+
+    {% if request.args.get('success') %}
+    <div class="alert alert-success fw-bold py-2 shadow-sm border-0"><i class="fas fa-check-circle me-2"></i>প্রোডাক্টের বিস্তারিত তথ্য সফলভাবে আপডেট হয়েছে!</div>
+    {% endif %}
+    {% if request.args.get('error') %}
+    <div class="alert alert-danger fw-bold py-2 shadow-sm border-0"><i class="fas fa-exclamation-circle me-2"></i>{{ request.args.get('error') }}</div>
+    {% endif %}
+
+    <div class="card border-0 shadow-sm rounded-4 border-start border-4 border-primary">
+        
+        <div class="card-header bg-white border-bottom p-4 d-flex flex-column flex-md-row justify-content-between align-items-center gap-3">
+            <h5 class="fw-bold m-0 text-dark"><i class="fas fa-list me-2 text-warning"></i>All Products List</h5>
+            
+            <form method="GET" action="/price_editor" class="d-flex gap-2 align-items-center">
+                <span class="fw-bold text-muted small d-none d-lg-block">Purchase Date:</span>
+                <input type="date" name="start_date" class="form-control form-control-sm border-primary" value="{{ start_date }}" required>
+                <span class="text-muted fw-bold">→</span>
+                <input type="date" name="end_date" class="form-control form-control-sm border-primary" value="{{ end_date }}" required>
+                <button type="submit" class="btn btn-sm btn-primary fw-bold px-3"><i class="fas fa-filter"></i> Filter</button>
+                <a href="/price_editor" class="btn btn-sm btn-outline-secondary" title="Reset Filter"><i class="fas fa-redo"></i></a>
+            </form>
+
+            <input type="text" id="pSearch" class="form-control border-primary fw-bold shadow-sm" style="max-width: 250px;" placeholder="🔍 Search by name or code..." onkeyup="filterTableProducts()">
+        </div>
+
+        <div class="card-body p-0">
+            {% if start_date and end_date %}
+            <div class="alert alert-info rounded-0 m-0 py-2 text-center fw-bold small">
+                <i class="fas fa-calendar-check me-1"></i> দেখাচ্ছে: {{ start_date }} থেকে {{ end_date }} এর মধ্যে কেনা প্রোডাক্টসমূহ
+            </div>
+            {% endif %}
+
+            <div class="table-responsive" style="min-height: 500px;">
+                <table class="table table-hover align-middle mb-0 text-center" id="pTable">
+                    <thead class="table-dark">
+                        <tr>
+                            <th style="width: 15%;">Item Code</th>
+                            <th class="text-start" style="width: 35%;">Product Image, Name & Variants</th>
+                            <th style="width: 12%;">Current Stock</th>
+                            <th style="width: 13%;">Buy Price ৳ (Lock)</th>
+                            <th style="width: 15%;">Sell Price ৳ Structure</th>
+                            <th class="pe-4" style="width: 10%;">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for p in products %}
+                        <tr class="product-row">
+                            <td><span class="badge bg-light text-dark border border-secondary fs-6 p-2 fw-bold item-code-cell">{{ p.item_code }}</span></td>
+                            
+                            <td class="text-start">
+                                <div class="d-flex align-items-center gap-3">
+                                    {% if p.image_url %}
+                                    <img src="{{ p.image_url }}" alt="img" width="45" height="45" class="rounded object-fit-cover border shadow-sm" style="cursor: zoom-in; flex-shrink:0;" onclick="showImageModal('{{ p.image_url }}', '{{ p.item_name }}')" title="Click to view full image">
+                                    {% else %}
+                                    <div style="width:45px; height:45px; min-width:45px;" class="bg-light rounded border shadow-sm d-flex align-items-center justify-content-center text-muted"><i class="fas fa-image fs-5"></i></div>
+                                    {% endif %}
+                                    
+                                    {% if p.color and p.color != 'None' %}
+    <span class='badge bg-info text-dark small'>Color: {{ p.color }}</span>
+{% endif %}
+{% if p.size and p.size != 'None' %}
+    <span class='badge bg-warning text-dark small'>Size: {{ p.size }}</span>
+{% endif %}
+                                </div>
+                            </td>
+                            
+                            <td><b class="fs-5 text-primary">{{ p.stock }}</b> পিস</td>
+                            
+                            <td><span class="fw-bold text-danger">৳ {{ p.buy_price }}</span></td>
+                            
+                            <td>
+                                {% if p.min_sell_price and p.max_sell_price and p.min_sell_price != p.max_sell_price %}
+                                <span class="fw-bold text-success">৳ {{ p.min_sell_price }} - ৳ {{ p.max_sell_price }}</span>
+                                <span class="d-block badge bg-light text-muted small">Range</span>
+                                {% else %}
+                                <span class="fw-bold text-success fs-6">৳ {{ p.sell_price }}</span>
+                                <span class="d-block badge bg-light text-muted small">Fixed</span>
+                                {% endif %}
+                            </td>
+                            
+                            <td class="pe-4">
+                                <button type="button" class="btn btn-sm btn-warning fw-bold px-3 shadow-sm" 
+                                    data-code="{{ p.item_code }}"
+                                    data-name="{{ p.item_name }}"
+                                    data-color="{{ p.color }}"
+                                    data-size="{{ p.size }}"
+                                    data-stock="{{ p.stock }}"
+                                    data-buy="{{ p.buy_price }}"
+                                    data-sell="{{ p.sell_price }}"
+                                    data-minsell="{{ p.min_sell_price }}"
+                                    data-maxsell="{{ p.max_sell_price }}"
+                                    onclick="openEditModal(this)">
+                                    <i class="fas fa-edit me-1"></i> Edit
+                                </button>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="6" class="text-center py-5 text-muted fw-bold"><i class="fas fa-box-open fa-2x mb-2 d-block"></i>কোনো প্রোডাক্ট পাওয়া যায়নি!</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="productEditModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content border-0 shadow-lg rounded-4 border-start border-4 border-warning">
+            <div class="modal-header bg-light border-0 p-4">
+                <h5 class="modal-title fw-bold text-dark"><i class="fas fa-tools text-warning me-2"></i>Edit Product Details</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            
+            <form action="/price_editor" method="POST" enctype="multipart/form-data">
+                <div class="modal-body p-4">
+                    <input type="hidden" name="action" value="product">
+                    <input type="hidden" name="old_item_code" id="modal_old_code">
+                    
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <label class="small fw-bold text-dark mb-1">Item Code</label>
+                            <input type="text" name="new_item_code" id="modal_new_code" class="form-control fw-bold border-primary shadow-sm" required>
+                        </div>
+                        
+                        <div class="col-md-8">
+                            <label class="small fw-bold text-dark mb-1">Product Name</label>
+                            <input type="text" name="item_name" id="modal_item_name" class="form-control fw-bold border-dark shadow-sm" required>
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="small fw-bold text-primary mb-1">Color (Variant)</label>
+                            <input type="text" name="color" id="modal_color" class="form-control border-secondary shadow-sm" placeholder="e.g. Red, Black">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="small fw-bold text-primary mb-1">Size (Variant)</label>
+                            <input type="text" name="size" id="modal_size" class="form-control border-secondary shadow-sm" placeholder="e.g. XL, 32GB">
+                        </div>
+
+                        <div class="col-md-4">
+                            <label class="small fw-bold text-success mb-1">Current Stock (Editable)</label>
+                            <div class="input-group shadow-sm">
+                                <input type="number" name="stock" id="modal_stock" class="form-control fw-bold text-center text-success border-success" required>
+                                <span class="input-group-text bg-light">পিস</span>
+                            </div>
+                        </div>
+
+                        <hr class="my-3 text-muted">
+
+                        <div class="col-md-4">
+                            <label class="small fw-bold text-danger mb-1"><i class="fas fa-lock me-1"></i>Buy Price (Readonly)</label>
+                            <div class="input-group shadow-sm">
+                                <span class="input-group-text bg-light text-danger fw-bold">৳</span>
+                                <input type="number" id="modal_buy_price" class="form-control fw-bold text-center text-danger bg-light" readonly title="Buy Price can only be changed via Purcahse Entry">
+                            </div>
+                        </div>
+
+                        <div class="col-md-8">
+                            <div class="d-flex justify-content-between align-items-center mb-1 flex-wrap">
+                                <label class="small fw-bold text-dark m-0">Sell Price Structure ৳</label>
+                                <div class="form-check form-switch m-0">
+                                    <input type="hidden" name="price_mode" id="modal_price_mode_input" value="fixed">
+                                    <input class="form-check-input" type="checkbox" id="modalPriceToggle" onchange="toggleModalPriceMode()">
+                                    <label class="form-check-label small fw-bold text-muted" for="modalPriceToggle">Enable Range Price</label>
+                                </div>
+                            </div>
+                            
+                            <div id="modal_fixed_div">
+                                <input type="number" step="0.01" name="fixed_sell_price" id="modal_fixed_sell" class="form-control text-success fw-bold text-center border-success shadow-sm" placeholder="Fixed Sell Price ৳">
+                            </div>
+                            
+                            <div id="modal_range_div" class="input-group shadow-sm" style="display:none;">
+                                <span class="input-group-text bg-light text-muted fw-bold">Min</span>
+                                <input type="number" step="0.01" name="min_sell_price" id="modal_min_sell" class="form-control text-primary fw-bold text-center border-primary" placeholder="৳ Minimum">
+                                <span class="input-group-text bg-light text-muted fw-bold">Max</span>
+                                <input type="number" step="0.01" name="max_sell_price" id="modal_max_sell" class="form-control text-success fw-bold text-center border-success" placeholder="৳ Maximum">
+                            </div>
+                        </div>
+
+                        <div class="col-12 mt-2">
+                            <label class="small fw-bold text-muted mb-1"><i class="fas fa-image me-1"></i>Replace Image (Optional)</label>
+                            <input type="file" name="product_image" class="form-control border-secondary shadow-sm" accept="image/*">
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="modal-footer bg-light border-0 p-3 justify-content-end">
+                    <button type="button" class="btn btn-secondary fw-bold px-4" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-warning fw-bold px-5 shadow"><i class="fas fa-save me-1"></i> Update Globally</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="imageModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content border-0 shadow-lg rounded-4">
+      <div class="modal-header bg-dark text-white border-0">
+        <h5 class="modal-title fw-bold" id="imageModalTitle">Product Image</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body text-center p-4 bg-light">
+        <img id="modalImg" src="" alt="Product Image" class="img-fluid rounded shadow-sm" style="max-height: 450px; object-fit: contain;">
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// Open and populate Edit Modal dynamically
+function openEditModal(btn) {
+    let code = btn.getAttribute('data-code');
+    let name = btn.getAttribute('data-name');
+    let color = btn.getAttribute('data-color');
+    let size = btn.getAttribute('data-size');
+    let stock = btn.getAttribute('data-stock');
+    let buy = btn.getAttribute('data-buy');
+    let sell = btn.getAttribute('data-sell');
+    let minSell = btn.getAttribute('data-minsell');
+    let maxSell = btn.getAttribute('data-maxsell');
+
+    document.getElementById('modal_old_code').value = code;
+
+// Base code বের করো — color/size suffix সরিয়ে
+let baseCode = code;
+if(color && color !== 'None' && color !== '') {
+    baseCode = baseCode.replace('-' + color.toUpperCase().replace(/\s+/g, ''), '');
+}
+if(size && size !== 'None' && size !== '') {
+    baseCode = baseCode.replace('-' + size.toUpperCase().replace(/\s+/g, ''), '');
+}
+document.getElementById('modal_new_code').value = baseCode;
+
+    document.getElementById('modal_item_name').value = name;
+    document.getElementById('modal_color').value = color !== 'None' ? color : '';
+    document.getElementById('modal_size').value = size !== 'None' ? size : '';
+    document.getElementById('modal_stock').value = stock;
+    document.getElementById('modal_buy_price').value = buy;
+
+    let isRange = (minSell && maxSell && minSell !== maxSell && parseFloat(minSell) > 0);
+    let toggleBtn = document.getElementById('modalPriceToggle');
+    
+    if (isRange) {
+        toggleBtn.checked = true;
+        document.getElementById('modal_min_sell').value = minSell;
+        document.getElementById('modal_max_sell').value = maxSell;
+        document.getElementById('modal_fixed_sell').value = maxSell;
+    } else {
+        toggleBtn.checked = false;
+        document.getElementById('modal_fixed_sell').value = sell;
+        document.getElementById('modal_min_sell').value = sell;
+        document.getElementById('modal_max_sell').value = sell;
+    }
+    
+    toggleModalPriceMode(); // Trigger visual rendering of pricing inputs
+    
+    var editModal = new bootstrap.Modal(document.getElementById('productEditModal'));
+    editModal.show();
+}
+
+// Logic for Modal Pricing Structure View Switching
+function toggleModalPriceMode() {
+    let isRange = document.getElementById('modalPriceToggle').checked;
+    document.getElementById('modal_price_mode_input').value = isRange ? "range" : "fixed";
+    document.getElementById('modal_fixed_div').style.display = isRange ? 'none' : 'block';
+    document.getElementById('modal_range_div').style.display = isRange ? 'flex' : 'none';
+    
+    if (isRange) {
+        document.getElementById('modal_fixed_sell').removeAttribute('required');
+        document.getElementById('modal_min_sell').setAttribute('required', 'true');
+        document.getElementById('modal_max_sell').setAttribute('required', 'true');
+    } else {
+        document.getElementById('modal_fixed_sell').setAttribute('required', 'true');
+        document.getElementById('modal_min_sell').removeAttribute('required');
+        document.getElementById('modal_max_sell').removeAttribute('required');
+    }
+}
+
+// Zoom Image logic
+function showImageModal(src, title) {
+    document.getElementById('modalImg').src = src;
+    document.getElementById('imageModalTitle').innerText = title;
+    var myModal = new bootstrap.Modal(document.getElementById('imageModal'));
+    myModal.show();
+}
+
+// Live Search Filter for Table view
+function filterTableProducts() {
+    let input = document.getElementById("pSearch").value.toUpperCase();
+    let rows = document.getElementsByClassName("product-row");
+    
+    for (let i = 0; i < rows.length; i++) {
+        let code = rows[i].getElementsByClassName("item-code-cell")[0].innerText.toUpperCase();
+        let name = rows[i].getElementsByClassName("item-name-cell")[0].innerText.toUpperCase();
+        
+        if (code.includes(input) || name.includes(input)) {
+            rows[i].style.display = "";
+        } else {
+            rows[i].style.display = "none";
+        }
+    }
+}
+// Edit modal submit করলে base code + নতুন color/size দিয়ে full variant code বানাবে
+document.querySelector('#productEditModal form').addEventListener('submit', function() {
+    let baseCode = document.getElementById('modal_new_code').value.trim().toUpperCase();
+    let color = document.getElementById('modal_color').value.trim().toUpperCase().replace(/\s+/g, '');
+    let size = document.getElementById('modal_size').value.trim().toUpperCase().replace(/\s+/g, '');
+
+    let fullCode = baseCode;
+    if(color) fullCode += '-' + color;
+    if(size) fullCode += '-' + size;
+
+    document.getElementById('modal_new_code').value = fullCode;
+});
+</script>
+{% endblock %}

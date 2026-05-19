@@ -1,0 +1,151 @@
+{% extends 'base.html' %}
+{% block content %}
+<style>
+.ph-header { background: linear-gradient(135deg, #2c3e50, #34495e); color: white; border-radius: 14px; padding: 20px 28px; margin-bottom: 20px; }
+.filter-bar { background: white; border: 1.5px solid #dee2e6; border-radius: 12px; padding: 14px 18px; margin-bottom: 18px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.filter-btn { border: 1.5px solid #dee2e6; border-radius: 8px; padding: 6px 16px; font-weight: 700; font-size: 13px; cursor: pointer; background: white; color: #555; transition: 0.15s; }
+.filter-btn.active { background: #2c3e50; color: white; border-color: #2c3e50; }
+.filter-btn:hover { background: #f0f0f0; }
+.filter-btn.active:hover { background: #1a252f; }
+.search-input { border: 1.5px solid #ccc; border-radius: 8px; padding: 7px 13px; font-size: 14px; font-weight: 600; min-width: 200px; flex: 1; }
+.search-input:focus { outline: none; border-color: #e67e22; box-shadow: 0 0 0 3px rgba(230,126,34,0.15); }
+.date-input { border: 1.5px solid #ccc; border-radius: 8px; padding: 6px 10px; font-size: 13px; font-weight: 600; }
+
+.history-card { background: white; border: 1.5px solid #dee2e6; border-radius: 12px; padding: 16px 20px; margin-bottom: 10px; display: flex; align-items: flex-start; gap: 16px; }
+.history-card:hover { border-color: #aaa; box-shadow: 0 2px 10px rgba(0,0,0,0.07); }
+.inv-pill { display: inline-block; background: #1a2a6c; color: #fff; font-size: 17px; font-weight: 900; padding: 3px 13px; border-radius: 8px; white-space: nowrap; }
+.cod-pill { background: #d4edda; color: #155724; border-radius: 6px; padding: 4px 12px; font-weight: 800; font-size: 14px; }
+.courier-pill { background: #cce5ff; color: #004085; border-radius: 6px; padding: 4px 10px; font-size: 12px; font-weight: 700; }
+.track-pill { background: #f8f9fa; color: #444; border-radius: 6px; padding: 4px 10px; font-size: 12px; font-weight: 600; border: 1px solid #dee2e6; }
+.label-pill { background: #fff3cd; color: #856404; border-radius: 6px; padding: 3px 9px; font-size: 11px; font-weight: 800; }
+.preview-pill { background: #d1ecf1; color: #0c5460; border-radius: 6px; padding: 3px 9px; font-size: 11px; font-weight: 800; }
+.printed-by-pill { background: #e8f4fd; color: #004085; border-radius: 6px; padding: 3px 10px; font-size: 12px; font-weight: 700; }
+.print-count { background: #e67e22; color: white; border-radius: 50%; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 900; flex-shrink: 0; }
+.empty-state { text-align: center; padding: 50px 20px; background: white; border-radius: 14px; border: 1.5px dashed #dee2e6; }
+</style>
+
+<div class="container-fluid mt-2 mb-5">
+
+    <!-- Header -->
+    <div class="ph-header d-flex justify-content-between align-items-center flex-wrap gap-3">
+        <div>
+            <h4 class="fw-bold m-0"><i class="fas fa-history me-2"></i>Printed History</h4>
+            <small class="opacity-80">কোন order কখন, কে print করেছে সব এখানে</small>
+        </div>
+        <a href="/packaging_queue" class="btn btn-light fw-bold px-4">
+            <i class="fas fa-boxes me-2"></i>Packaging Queue
+        </a>
+    </div>
+
+    <!-- Filter Bar -->
+    <form method="GET" class="filter-bar">
+        <!-- Quick filters -->
+        <a href="/printed_history?filter_type=today{% if search_q %}&q={{ search_q }}{% endif %}"
+           class="filter-btn {% if filter_type == 'today' and not custom_date %}active{% endif %}">📅 আজকের</a>
+        <a href="/printed_history?filter_type=yesterday{% if search_q %}&q={{ search_q }}{% endif %}"
+           class="filter-btn {% if filter_type == 'yesterday' and not custom_date %}active{% endif %}">⬅️ গতকাল</a>
+        <a href="/printed_history?filter_type=all{% if search_q %}&q={{ search_q }}{% endif %}"
+           class="filter-btn {% if filter_type == 'all' and not custom_date %}active{% endif %}">📋 সব</a>
+
+        <!-- Custom date -->
+        <input type="date" name="custom_date" class="date-input"
+               value="{{ custom_date or '' }}" title="নির্দিষ্ট তারিখ বেছে নিন">
+        <input type="hidden" name="filter_type" value="{{ filter_type }}">
+
+        <!-- Search -->
+        <input type="text" name="q" class="search-input"
+               placeholder="Invoice / Customer / Mobile খুঁজুন..."
+               value="{{ search_q or '' }}">
+        <button type="submit" class="btn btn-dark fw-bold px-4">🔍 Filter</button>
+        {% if search_q or custom_date %}
+        <a href="/printed_history" class="btn btn-outline-secondary fw-bold">✕ Clear</a>
+        {% endif %}
+    </form>
+
+    <!-- Count -->
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h6 class="fw-bold text-muted m-0">
+            মোট <span class="badge bg-dark">{{ history|length }}</span> টি order পাওয়া গেছে
+        </h6>
+    </div>
+
+    <!-- History List -->
+    {% if history %}
+    {% for row in history %}
+    <div class="history-card">
+
+        <!-- Print count circle -->
+        <div class="print-count" title="মোট {{ (row.label_printed or 0) + (row.checklist_printed or 0) }} বার print হয়েছে">
+            {{ (row.label_printed or 0) + (row.checklist_printed or 0) }}
+        </div>
+
+        <div class="flex-grow-1">
+            <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                    <span class="inv-pill">#{{ row.invoice_no }}</span>
+                    <span class="fw-bold text-dark fs-6">{{ row.customer_name }}</span>
+                    <span class="text-muted" style="font-size:13px;"><i class="fas fa-phone-alt fa-xs"></i> {{ row.mobile }}</span>
+                </div>
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                    <!-- Print type -->
+                    {% if row.label_printed and row.label_printed > 0 %}
+                    <span class="label-pill">🏷️ Label ×{{ row.label_printed }}</span>
+                    {% endif %}
+                    {% if row.checklist_printed and row.checklist_printed > 0 %}
+                    <span class="preview-pill">📋 Checklist ×{{ row.checklist_printed }}</span>
+                    {% endif %}
+                    <!-- Printed by -->
+                    {% if row.printed_by %}
+                    <span class="printed-by-pill"><i class="fas fa-user-check fa-xs me-1"></i>{{ row.printed_by }}</span>
+                    {% endif %}
+                    <!-- Print time -->
+                    {% if row.print_time %}
+                    <span style="font-size:12px;color:#888;">🕐 {{ row.print_time[:16] }}</span>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="d-flex gap-2 flex-wrap mt-2">
+                <span class="cod-pill">COD: ৳{{ row.net_payable }}</span>
+                {% if row.courier_name %}<span class="courier-pill">🚚 {{ row.courier_name }}</span>{% endif %}
+                {% if row.tracking_id %}<span class="track-pill">Track: {{ row.tracking_id }}</span>{% endif %}
+                <!-- Status badge -->
+                <span class="badge {% if row.status == 'Shipped' %}bg-success{% elif row.status == 'Packaging' %}bg-warning text-dark{% else %}bg-secondary{% endif %}">
+                    {{ row.status }}
+                </span>
+            </div>
+        </div>
+
+        <!-- Re-print buttons -->
+        <div class="d-flex flex-column gap-2" style="flex-shrink:0;">
+            <a href="/packaging_label_print?invoices={{ row.invoice_no }}" target="_blank"
+               class="btn btn-sm btn-outline-warning fw-bold" style="white-space:nowrap; font-size:12px;">
+                🏷️ Re-Print Label
+            </a>
+            <a href="/packaging_preview?invoices={{ row.invoice_no }}" target="_blank"
+               class="btn btn-sm btn-outline-info fw-bold" style="white-space:nowrap; font-size:12px;">
+                📋 Preview Print
+            </a>
+        </div>
+
+    </div>
+    {% endfor %}
+    {% else %}
+    <div class="empty-state">
+        <div style="font-size:52px;">📭</div>
+        <div class="fw-bold text-muted mt-3 fs-5">
+            {% if search_q %}
+                "{{ search_q }}" — কোনো result নেই
+            {% elif filter_type == 'today' %}
+                আজকে কোনো print হয়নি এখনো
+            {% elif filter_type == 'yesterday' %}
+                গতকাল কোনো print হয়নি
+            {% else %}
+                কোনো print history নেই
+            {% endif %}
+        </div>
+    </div>
+    {% endif %}
+
+</div>
+{% endblock %}

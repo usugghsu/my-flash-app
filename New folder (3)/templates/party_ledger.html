@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Party Ledger - {{ shop_name }}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { background-color: #f4f6f9; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        @media print { body{background:white;} .no-print{display:none!important;} }
+    </style>
+</head>
+<body>
+<nav class="navbar no-print" style="background:linear-gradient(135deg,#1155cc,#0a3d91);">
+    <div class="container-fluid">
+        <span class="navbar-brand text-white fw-bold fs-4">
+            {% if logo_url %}<img src="{{ logo_url }}" style="width:30px;height:30px;border-radius:50%;margin-right:8px;object-fit:cover;">{% else %}<i class="fas fa-bolt text-warning me-2"></i>{% endif %}{{ shop_name }}
+        </span>
+        <div>
+            <a href="/party" class="btn btn-light btn-sm fw-bold me-2"><i class="bi bi-arrow-left"></i> Party List</a>
+            <button onclick="window.print()" class="btn btn-warning fw-bold btn-sm text-dark"><i class="bi bi-printer"></i> Print Ledger</button>
+        </div>
+    </div>
+</nav>
+<div class="container mt-4 mb-5">
+    <div class="card border-0 shadow-sm p-4 mb-4" style="border-top:4px solid #1155cc!important;">
+        <div class="d-flex justify-content-between align-items-center mb-3 pb-3 border-bottom">
+            <h3 class="mb-0 text-dark fw-bold">
+                <i class="bi bi-journal-text text-primary me-2"></i>
+                {{ party.party_name }} <span class="text-muted fs-5">({{ party.party_code }})</span>
+            </h3>
+            <div class="text-end">
+                <span class="text-muted small fw-bold d-block mb-1">{{ party.mobile }} | {{ party.address }}</span>
+                <a href="/supplier_return?party={{ party.party_name }}" class="btn btn-danger fw-bold border-dark mt-2 shadow-sm no-print">
+                    <i class="fas fa-exchange-alt me-1"></i> Party Return / Damage
+                </a>
+            </div>
+        </div>
+
+        <div class="row g-3 mb-4">
+            <div class="col-md-4"><div class="p-3 text-center border rounded bg-light"><p class="text-muted small mb-1">Total Bought</p><h5 class="fw-bold text-dark">&#2547; {{ total_bought | int }}</h5></div></div>
+            <div class="col-md-4"><div class="p-3 text-center border rounded bg-light"><p class="text-muted small mb-1">Total Paid</p><h5 class="fw-bold text-success">&#2547; {{ total_paid | int }}</h5></div></div>
+            <div class="col-md-4"><div class="p-3 text-center border rounded {{ 'bg-danger bg-opacity-10 border-danger' if total_due > 0 else 'bg-success bg-opacity-10' }}"><p class="text-muted small mb-1">Due (Baki)</p><h5 class="fw-bold {{ 'text-danger' if total_due > 0 else 'text-success' }}">&#2547; {{ total_due | int }}</h5></div></div>
+        </div>
+
+        <form method="POST" class="row g-3 mb-4 align-items-end no-print">
+            <div class="col-md-3">
+                <label class="small text-muted fw-bold">Start Date</label>
+                <input type="date" name="start_date" class="form-control fw-bold border-primary" value="{{ start_date or '' }}">
+            </div>
+            <div class="col-md-3">
+                <label class="small text-muted fw-bold">End Date</label>
+                <input type="date" name="end_date" class="form-control fw-bold border-primary" value="{{ end_date or '' }}">
+            </div>
+            <div class="col-md-3">
+                <label class="small text-primary fw-bold">Find Bill (PUR No)</label>
+                <input type="text" name="search_pur" class="form-control border-primary fw-bold" placeholder="e.g. PUR-001" value="{{ search_pur or '' }}">
+            </div>
+            <div class="col-md-3 d-flex gap-2">
+                <button type="submit" class="btn btn-primary w-100 fw-bold shadow-sm"><i class="bi bi-funnel me-1"></i> Filter</button>
+                <a href="/party_ledger/{{ party.party_name }}" class="btn btn-light border w-100 fw-bold shadow-sm"><i class="bi bi-arrow-clockwise"></i> Reset</a>
+            </div>
+        </form>
+
+        <div class="table-responsive">
+            <table class="table table-hover table-bordered align-middle mb-0 text-center">
+                <thead class="table-dark">
+                    <tr>
+                        <th>Date</th>
+                        <th>PUR No</th>
+                        <th>Memo No (Challan)</th>
+                        <th class="text-end">Total ৳</th>
+                        <th class="text-end">Paid ৳</th>
+                        <th class="text-end">Due ৳</th>
+                        <th class="no-print">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for p in purchases %}
+                <tr>
+                    <td class="fw-bold text-muted">{{ p.date.split()[0] }}</td>
+                    <td><span class="badge bg-light text-primary border border-primary fs-6">{{ p.pur_no }}</span></td>
+                    <td class="fw-bold">{{ p.memo_no }}</td>
+                    <td class="text-end fw-bold text-dark">&#2547; {{ p.total_cost | int }}</td>
+                    <td class="text-end text-success fw-bold">&#2547; {{ p.paid_amount | int }}</td>
+                    <td class="text-end {{ 'text-danger fw-bold' if p.due_amount > 0 else 'text-success fw-bold' }}">&#2547; {{ p.due_amount | int }}</td>
+                    <td class="no-print">
+                        <a href="/print_purchase/{{ p.pur_no }}" target="_blank" class="btn btn-sm btn-info text-white fw-bold shadow-sm" title="View / Print Invoice">
+                            <i class="fas fa-print"></i> Print Memo
+                        </a>
+                    </td>
+                </tr>
+                {% else %}
+                <tr><td colspan="7" class="text-center py-4 text-muted fw-bold"><i class="fas fa-folder-open fs-3 d-block mb-2"></i> No data found!</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        {% if search_pur and searched_pur_details %}
+        <div class="mt-4 p-4 border rounded-4 shadow-sm" style="background:#f8fbff;">
+            <h5 class="text-primary fw-bold mb-3 border-bottom pb-2"><i class="bi bi-receipt me-1"></i> Bill Details: {{ search_pur }}</h5>
+            <table class="table table-sm table-bordered bg-white text-center align-middle">
+                <thead class="table-primary">
+                    <tr>
+                        <th>Code</th>
+                        <th class="text-start">Product Name</th>
+                        <th>Qty</th>
+                        <th>Unit Buy Price</th>
+                        <th class="text-end">Total</th>
+                    </tr>
+                </thead>
+                <tbody>
+                {% for it in specific_items %}
+                <tr>
+                    <td class="fw-bold text-primary">{{ it.item_code }}</td>
+                    <td class="text-start fw-bold">{{ it.item_name }}</td>
+                    <td class="fw-bold">{{ it.qty }}</td>
+                    <td>&#2547; {{ it.buy_price }}</td>
+                    <td class="text-end fw-bold text-dark">&#2547; {{ it.total }}</td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+            <div class="text-end mt-3 fs-5">
+                <span class="me-4 text-muted fw-bold">Total Bill: <strong class="text-dark">&#2547; {{ searched_pur_details.total_cost | int }}</strong></span>
+                <span class="me-4 text-success fw-bold">Paid: <strong>&#2547; {{ searched_pur_details.paid_amount | int }}</strong></span>
+                <span class="text-danger fw-bold">Due: <strong>&#2547; {{ searched_pur_details.due_amount | int }}</strong></span>
+            </div>
+            
+            <div class="text-end mt-3 no-print">
+                <a href="/print_purchase/{{ search_pur }}" target="_blank" class="btn btn-primary fw-bold px-4">
+                    <i class="fas fa-print me-1"></i> Print This Full Memo
+                </a>
+            </div>
+        </div>
+        {% endif %}
+
+    </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,707 @@
+{% extends 'base.html' %}
+{% block content %}
+<style>
+    .queue-card { border-left: 5px solid #d35400; transition: 0.3s; }
+    .queue-card:hover { transform: translateY(-3px); box-shadow: 0 8px 15px rgba(0,0,0,0.1); }
+    .nav-tabs .nav-link.active { border-bottom: 3px solid #d35400; color: #d35400 !important; font-weight: 800; background: transparent;}
+    .nav-tabs .nav-link { color: #555; border: none; font-weight: 600; }
+    .bulk-checkbox { width: 20px; height: 20px; cursor: pointer; accent-color: #d35400; }
+    .card-selected { border: 2px solid #d35400 !important; background: #fff5f0 !important; }
+    
+    #bulkBar {
+        position: fixed; bottom: 0; left: 0; right: 0; z-index: 999;
+        background: #1a1a1a; color: white; padding: 12px 24px;
+        display: none; align-items: center; justify-content: space-between;
+        box-shadow: 0 -4px 20px rgba(0,0,0,0.3);
+    }
+</style>
+
+<div class="container-fluid mt-2 mb-5">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h3 class="fw-bold text-dark m-0"><i class="fas fa-shipping-fast text-warning me-2" style="color:#d35400!important;"></i>Delivery Queue</h3>
+        <a href="/delivery_history" class="btn btn-outline-dark fw-bold shadow-sm">
+            <i class="fas fa-history me-1"></i> Packaging History
+        </a>
+    </div>
+
+    <!-- 🔍 Search & Filters -->
+    <div class="row mb-4 align-items-center">
+        <div class="col-md-6 mb-2 mb-md-0">
+            <form method="GET" class="d-flex gap-2">
+                <input type="text" name="search_q" class="form-control fw-bold border-dark shadow-sm" placeholder="Search Phone, Tracking or Order ID..." value="{{ request.args.get('search_q', '') }}">
+                <button type="submit" class="btn btn-dark fw-bold shadow-sm px-4">Search</button>
+                {% if request.args.get('search_q') %}
+                <a href="/delivery_queue" class="btn btn-outline-danger shadow-sm"><i class="fas fa-times"></i></a>
+                {% endif %}
+            </form>
+        </div>
+        <div class="col-md-6 text-md-end">
+            <div class="btn-group shadow-sm bg-white rounded">
+                <a href="/delivery_queue?date={{ (today|default('')) }}" class="btn btn-outline-primary fw-bold btn-sm">Today</a>
+                <a href="/delivery_queue?date=yesterday" class="btn btn-outline-primary fw-bold btn-sm">Yesterday</a>
+                <a href="/delivery_queue?date=last_week" class="btn btn-outline-primary fw-bold btn-sm">Last Week</a>
+            </div>
+        </div>
+    </div>
+
+    {% set pending_conf = deliveries | selectattr('status', 'equalto', 'Pending') | list %}
+    {% set ready_disp = deliveries | selectattr('status', 'equalto', 'Confirmed') | list %}
+    {% set packaging_list = deliveries | selectattr('status', 'equalto', 'Shipped') | list %}
+    {% set ready_couriers = ready_disp | map(attribute='courier_name') | unique | list %}
+    
+    <ul class="nav nav-tabs mb-4" id="queueTabs" role="tablist">
+        <li class="nav-item">
+            <button class="nav-link active fs-6" data-bs-toggle="tab" data-bs-target="#pending_tab">📞 Pending <span class="badge bg-danger ms-1">{{ pending_conf|length }}</span></button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link fs-6" data-bs-toggle="tab" data-bs-target="#ready_tab">🚚 Ready to Ship <span class="badge bg-primary ms-1">{{ ready_disp|length }}</span></button>
+        </li>
+        <li class="nav-item">
+            <button class="nav-link fs-6" data-bs-toggle="tab" data-bs-target="#packaging_tab">📦 Parcel Packaging <span class="badge bg-warning text-dark ms-1">{{ packaging_list|length }}</span></button>
+        </li>
+    </ul>
+
+{% macro render_card(d) %}
+    <div class="col-md-6 col-lg-4 mb-4">
+        <div class="card border-0 shadow-sm rounded-4 queue-card bg-white h-100" id="card-{{ d.invoice_no }}">
+            <div class="card-body p-4 d-flex flex-column">
+                <div class="d-flex justify-content-between border-bottom pb-2 mb-3 align-items-center">
+                    <div class="d-flex align-items-center gap-2">
+                        {% if d.status != 'Pending' %}
+                        <input type="checkbox" class="bulk-checkbox steadfast-check" value="{{ d.invoice_no }}" onchange="updateBulkBar('{{ d.status }}')">
+                        {% endif %}
+                        <h5 class="fw-bold text-primary m-0">{{ d.invoice_no }}</h5>
+                    </div>
+                    <button type="button" class="btn btn-outline-danger btn-sm fw-bold" onclick="openCancelModal('{{ d.invoice_no }}', '{{ d.customer_name }}', '/delivery_queue')">
+                        <i class="fas fa-ban"></i> Cancel
+                    </button>
+                </div>
+                
+                <div class="mb-4">
+                    <p class="mb-1 fw-bold text-dark"><i class="fas fa-user text-muted me-2"></i>{{ d.customer_name }}</p>
+                    <p class="mb-1 text-muted small"><i class="fas fa-phone-alt me-1"></i>{{ d.mobile }}</p>
+                    <span class="badge bg-warning text-dark fs-6 mt-1"><i class="fas fa-truck me-1"></i>{{ d.courier_name }}</span>
+                    <p class="fw-bold text-danger mt-2 mb-3">৳{{ d.net_payable }}</p>
+                    
+                    <!-- 📦 Tracking ID Display for Packaging Tab -->
+                    {% if d.status == 'Shipped' %}
+                    <div class="bg-primary bg-opacity-10 p-2 rounded mb-3 border border-primary text-center">
+                        <div class="small fw-bold text-dark mb-1">Tracking ID: <span class="text-primary fs-5">{{ d.tracking_id }}</span></div>
+                        {% if d.courier_order_id %}<div class="small fw-bold text-muted mb-1">Order ID: <span class="text-dark">{{ d.courier_order_id }}</span></div>{% endif %}
+                        <div class="badge bg-dark fs-6 mt-1"><i class="fas fa-hashtag me-1"></i>INV: {{ d.invoice_no }}</div>
+                    </div>
+                    {% endif %}
+
+                    <!-- Image & Items List -->
+                    <div class="alert alert-secondary py-2 px-2 mt-2 mb-0 small text-dark border-secondary">
+                        <i class="fas fa-box-open text-primary me-1 fw-bold"></i> অর্ডার আইটেম:<br>
+                        <div class="mt-2">
+                        {% for item in d.order_items %}
+                            <div class="d-flex align-items-center mb-2 bg-white p-1 rounded border shadow-sm">
+                                {% if item.image_url %}
+                                    <img src="{{ item.image_url }}" style="width:35px;height:35px;object-fit:cover;border-radius:4px;margin-right:8px;border:1px solid #eee;">
+                                {% else %}
+                                    <div style="width:35px;height:35px;background:#f8f9fa;border-radius:4px;margin-right:8px;display:flex;align-items:center;justify-content:center;border:1px solid #eee;">
+                                        <i class="fas fa-box text-muted"></i>
+                                    </div>
+                                {% endif %}
+                                <div style="line-height:1.2;">
+                                    <span class="fw-bold">{{ item.item_name }}</span> <span class="badge bg-dark ms-1">x{{ item.qty }}</span><br>
+                                    <span class="text-danger" style="font-size:10px;">[{{ item.item_code }}]</span>
+                                    {% if item.color or item.size %}
+                                        <span class="text-muted" style="font-size:11px; font-weight:bold;">
+                                        ({% if item.color %}C: {{ item.color }}{% endif %}{% if item.color and item.size %}, {% endif %}{% if item.size %}S: {{ item.size }}{% endif %})
+                                        </span>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        {% endfor %}
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="mt-auto d-flex flex-column gap-2">
+                    {% if d.status == 'Pending' %}
+                    <button type="button" class="btn btn-success w-100 fw-bold shadow-sm py-2"
+                        data-inv="{{ d.invoice_no }}" data-name="{{ d.customer_name | e }}" 
+                        data-mobile="{{ d.mobile }}" data-bill="{{ d.net_payable }}"
+                        data-items="{{ d.items_html | e }}" onclick="openConfirmModalFromBtn(this)">
+                        <i class="fas fa-check-circle me-1"></i> Confirm করুন
+                    </button>
+
+                    {% elif d.status == 'Confirmed' %}
+                    <div class="d-flex gap-2">
+                        <button type="button" class="btn btn-dark w-100 fw-bold shadow-sm"
+                            data-inv="{{ d.invoice_no }}" data-name="{{ d.customer_name | e }}" data-mobile="{{ d.mobile }}"
+                            data-address="{{ d.address | e }}" data-thana="{{ d.thana | e }}" data-district="{{ d.district | e }}"
+                            data-net="{{ d.net_payable }}" data-adv="{{ d.paid_amount }}"
+                            onclick="openShipModalFromBtn(this)">
+                            <i class="fas fa-pen me-1"></i> Manual Track
+                        </button>
+                        {% if d.courier_name and 'stead' in d.courier_name|lower %}
+                        <button type="button" class="btn btn-primary w-100 fw-bold shadow-sm" onclick="autoSteadfast('{{ d.invoice_no }}', this)">
+                            <i class="fas fa-paper-plane me-1"></i> API Send
+                        </button>
+                        {% endif %}
+                    </div>
+
+                    {% elif d.status == 'Shipped' %}
+                    <div class="d-flex gap-2 mt-2">
+                        <!-- Individual Print -->
+                        <button type="button" class="btn btn-primary fw-bold w-100 shadow-sm py-2" onclick="window.open('/print_packaging/{{ d.invoice_no }}', '_blank')">
+                            <i class="fas fa-print me-1"></i> Print
+                        </button>
+                        
+                        <!-- Safe Mark Done with Confirmation -->
+                        <button type="button" class="btn btn-success fw-bold w-100 shadow-sm py-2" onclick="confirmMarkPackaged('{{ d.invoice_no }}')">
+                            <i class="fas fa-check-circle me-1"></i> Done
+                        </button>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+{% endmacro %}
+
+    <div class="tab-content" id="queueTabsContent">
+        <!-- Confirmation Pending Tab -->
+        <div class="tab-pane fade show active" id="pending_tab">
+            <div class="row">
+                {% for d in pending_conf %} {{ render_card(d) }} 
+                {% else %} <div class="col-12"><div class="alert alert-success fw-bold text-center py-4 fs-5"><i class="fas fa-phone-slash d-block fa-2x mb-2"></i>কোনো পেন্ডিং কনফার্মেশন নেই!</div></div> {% endfor %}
+            </div>
+        </div>
+
+        <!-- Ready to Ship Tab (Needs API Send) -->
+        <div class="tab-pane fade" id="ready_tab">
+            <div class="d-flex justify-content-between align-items-center mb-3 mt-2">
+                <button class="btn btn-outline-dark fw-bold btn-sm" onclick="toggleSelectAll('ready_tab')" id="selectAllBtn_ready">
+                    <i class="fas fa-check-square me-1"></i> সব Select
+                </button>
+            </div>
+            <ul class="nav nav-pills mb-3" id="courierPills" role="tablist">
+                <li class="nav-item">
+                    <button class="nav-link active btn-sm border" data-bs-toggle="pill" data-bs-target="#ready_all">All Ready</button>
+                </li>
+                {% for c in ready_couriers %}
+                <li class="nav-item ms-2">
+                    <button class="nav-link btn-sm border" data-bs-toggle="pill" data-bs-target="#ready_c_{{ loop.index }}">{{ c }}</button>
+                </li>
+                {% endfor %}
+            </ul>
+            <div class="tab-content">
+                <div class="tab-pane fade show active" id="ready_all">
+                    <div class="row">
+                        {% for d in ready_disp %} {{ render_card(d) }} 
+                        {% else %} <div class="col-12"><div class="alert alert-info fw-bold text-center py-4 fs-5"><i class="fas fa-paper-plane d-block fa-2x mb-2"></i>API Send করার জন্য কোনো অর্ডার নেই!</div></div> {% endfor %}
+                    </div>
+                </div>
+                {% for c in ready_couriers %}
+                <div class="tab-pane fade" id="ready_c_{{ loop.index }}">
+                    <div class="row">
+                        {% for d in ready_disp if d.courier_name == c %} {{ render_card(d) }} {% endfor %}
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <!-- 📦 Parcel Packaging Tab → Redirect to Packaging Queue -->
+        <div class="tab-pane fade" id="packaging_tab">
+            <div class="text-center py-5">
+                {% if packaging_list|length > 0 %}
+                <div class="alert alert-warning fw-bold fs-5 mb-3 d-inline-block">
+                    <i class="fas fa-box-open fa-2x d-block mb-2"></i>
+                    {{ packaging_list|length }} টি order Packaging Queue-এ আছে
+                </div>
+                {% else %}
+                <div style="font-size:52px;margin-bottom:12px;">📦</div>
+                <div class="fw-bold text-muted fs-5 mb-3">Packaging Queue-এ কোনো order নেই</div>
+                {% endif %}
+                <div class="d-flex gap-3 justify-content-center flex-wrap">
+                    <a href="/packaging_queue" class="btn btn-warning fw-bold px-5 py-3 fs-5 shadow">
+                        <i class="fas fa-boxes me-2"></i>Packaging Queue খুলুন
+                    </a>
+                    {% if today_batches %}
+                    <div class="dropdown">
+                        <button class="btn btn-success fw-bold px-4 py-3 fs-5 shadow dropdown-toggle" data-bs-toggle="dropdown">
+                            <i class="fas fa-print me-2"></i>Checklist Print
+                        </button>
+                        <ul class="dropdown-menu shadow">
+                            {% for b in today_batches %}
+                            <li>
+                                <a class="dropdown-item fw-bold" href="/packaging_checklist/{{ b.id }}" target="_blank">
+                                    📋 Batch #{{ b.id }} — {{ b.total_orders }} orders
+                                    <span class="badge bg-success ms-2 checklist-first-badge" data-bid="{{ b.id }}" style="display:none;">🟢 New</span>
+                                </a>
+                            </li>
+                            {% endfor %}
+                        </ul>
+                    </div>
+                    {% endif %}
+                </div>
+                <div class="text-muted small mt-3">Pending, Printed এবং Checklist সব এখানে পাবেন</div>
+            </div>
+        </div>
+</div>
+
+<!-- ✅ Bulk Bar -->
+<div id="bulkBar">
+    <div class="fw-bold fs-6">
+        <i class="fas fa-layer-group me-2 text-warning"></i>
+        <span id="selectedCount">0</span>টি order selected
+    </div>
+    <div class="d-flex gap-3 align-items-center" id="bulkBarActions">
+        <button class="btn btn-outline-light btn-sm" onclick="clearSelection()">
+            <i class="fas fa-times me-1"></i> Clear
+        </button>
+        <!-- Dynamic Button will be injected here via JS -->
+    </div>
+</div>
+
+<!-- Confirm Order Modal (Compact & Premium) -->
+<div class="modal fade" id="confirmModal" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content rounded-4 border-0 shadow-lg">
+            <div class="modal-header bg-success text-white rounded-top-4 border-0 py-3">
+                <h5 class="modal-title fw-bold fs-5"><i class="fas fa-phone-alt me-2"></i>অর্ডার কনফার্ম করুন</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form action="/confirm_delivery_order" method="POST">
+                <div class="modal-body p-4 bg-light">
+                    <input type="hidden" name="invoice_no" id="conf_inv">
+                    
+                    <div class="row g-3">
+                        <!-- Left Side: Customer Info -->
+                        <div class="col-md-5 d-flex flex-column">
+                            <div class="bg-white p-4 rounded-4 border shadow-sm h-100">
+                                <h4 class="fw-bold text-primary border-bottom pb-2 mb-3" id="conf_inv_display"></h4>
+                                
+                                <div class="d-flex align-items-center mb-3">
+                                    <div class="bg-light p-2 rounded-circle me-3 border text-center" style="width:40px;height:40px;">
+                                        <i class="fas fa-user text-muted fs-5"></i>
+                                    </div>
+                                    <div class="fw-bold text-dark fs-6" id="conf_name"></div>
+                                </div>
+                                
+                                <div class="d-flex align-items-center mb-4">
+                                    <div class="bg-light p-2 rounded-circle me-3 border text-center" style="width:40px;height:40px;">
+                                        <i class="fas fa-phone-alt text-success fs-5"></i>
+                                    </div>
+                                    <div class="fw-bold text-dark fs-5" id="conf_mobile"></div>
+                                </div>
+                                
+                                <div class="mt-auto bg-danger bg-opacity-10 p-3 rounded-4 border border-danger text-center">
+                                    <p class="mb-1 text-danger fw-bold fs-6">মোট বিল</p>
+                                    <h2 class="fw-bold text-danger m-0">৳<span id="conf_bill"></span></h2>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <!-- Right Side: Items & Pictures -->
+                        <div class="col-md-7">
+                            <div class="bg-white p-3 rounded-4 border shadow-sm h-100">
+                                <h6 class="fw-bold text-dark mb-3 border-bottom pb-2"><i class="fas fa-box-open text-primary me-2"></i>অর্ডার আইটেম:</h6>
+                                <div id="conf_items" style="max-height: 300px; overflow-y: auto; overflow-x: hidden; padding-right: 5px;"></div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="alert alert-info mt-3 mb-0 text-center fw-bold py-2 fs-6">
+                        <i class="fas fa-info-circle me-2"></i>কাস্টমারকে কল করে প্রোডাক্ট ও বিল কনফার্ম করুন।
+                    </div>
+                </div>
+                <div class="modal-footer border-0 bg-white rounded-bottom-4 py-3">
+                    <button type="button" class="btn btn-light border fw-bold px-4" data-bs-dismiss="modal">পরে করবো</button>
+                    <button type="submit" class="btn btn-success fw-bold px-5 shadow-sm"><i class="fas fa-check-circle me-2"></i>হ্যাঁ, কনফার্ম হয়েছে</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Cancel Modal -->
+<div class="modal fade" id="cancelModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rounded-4 border-0 shadow-lg">
+            <div class="modal-header bg-danger text-white rounded-top-4 border-0">
+                <h5 class="modal-title fw-bold"><i class="fas fa-exclamation-circle me-2"></i>অর্ডার বাতিল করুন</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form action="/cancel_order" method="POST">
+                <div class="modal-body p-4 bg-white">
+                    <input type="hidden" name="invoice_no" id="cancel_inv">
+                    <input type="hidden" name="redirect_to" id="cancel_redirect">
+                    <div class="alert alert-warning fw-bold border-warning mb-4">
+                        আপনি কি <strong id="cancel_inv_display" class="text-danger"></strong> (<span id="cancel_cname"></span>) বাতিল করতে চান?
+                    </div>
+                    <ul class="text-muted small fw-bold mb-4">
+                        <li><i class="fas fa-check text-success me-2"></i>সমস্ত পণ্যের স্টক আবার যোগ হয়ে যাবে।</li>
+                        <li><i class="fas fa-check text-success me-2"></i>ডেলিভারি কিউ থেকে মুছে যাবে।</li>
+                    </ul>
+                </div>
+                <div class="modal-footer border-0 bg-light rounded-bottom-4">
+                    <button type="button" class="btn btn-outline-dark fw-bold" data-bs-dismiss="modal">না, রাখুন</button>
+                    <button type="submit" class="btn btn-danger fw-bold px-4"><i class="fas fa-trash-alt me-2"></i>হ্যাঁ, Cancel করুন</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Manual Details & Ship Modal -->
+<div class="modal fade" id="shipModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content rounded-4 border-0 shadow-lg">
+            <div class="modal-header bg-dark text-white rounded-top-4 border-0">
+                <h5 class="modal-title fw-bold"><i class="fas fa-box-open me-2"></i>Manual Tracking Entry</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form action="/update_tracking" method="POST">
+                <div class="modal-body p-4 bg-white">
+                    <input type="hidden" name="invoice_no" id="ship_inv">
+                    <div class="alert alert-light border mb-4 shadow-sm">
+                        <h6 class="fw-bold text-primary mb-3 border-bottom pb-2" id="ship_inv_display"></h6>
+                        <div class="mb-2">
+                            <label class="small fw-bold text-muted mb-1">Customer Name</label>
+                            <div class="input-group input-group-sm">
+                                <input type="text" class="form-control bg-white" id="ship_name_val" readonly>
+                                <button class="btn btn-outline-primary" type="button" onclick="copySingle('ship_name_val', this)"><i class="fas fa-copy"></i></button>
+                            </div>
+                        </div>
+                        <div class="mb-2">
+                            <label class="small fw-bold text-muted mb-1">Phone Number</label>
+                            <div class="input-group input-group-sm">
+                                <input type="text" class="form-control bg-white" id="ship_mobile_val" readonly>
+                                <button class="btn btn-outline-primary" type="button" onclick="copySingle('ship_mobile_val', this)"><i class="fas fa-copy"></i></button>
+                            </div>
+                        </div>
+                        <!-- 🚀 Address Split for Manual Track -->
+                        <div class="mb-2">
+                            <label class="small fw-bold text-muted mb-1">জেলা (District)</label>
+                            <div class="input-group input-group-sm">
+                                <input type="text" class="form-control bg-white fw-bold text-primary" id="ship_district_val" readonly>
+                                <button class="btn btn-outline-primary" type="button" onclick="copySingle('ship_district_val', this)"><i class="fas fa-copy"></i> Copy</button>
+                            </div>
+                        </div>
+                        <div class="mb-2">
+                            <label class="small fw-bold text-muted mb-1">থানা (Thana)</label>
+                            <div class="input-group input-group-sm">
+                                <input type="text" class="form-control bg-white fw-bold text-primary" id="ship_thana_val" readonly>
+                                <button class="btn btn-outline-primary" type="button" onclick="copySingle('ship_thana_val', this)"><i class="fas fa-copy"></i> Copy</button>
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="small fw-bold text-muted mb-1">বিস্তারিত ঠিকানা (Address)</label>
+                            <div class="input-group input-group-sm">
+                                <textarea class="form-control bg-white fw-bold" id="ship_address_val" rows="2" readonly></textarea>
+                                <button class="btn btn-outline-primary" type="button" onclick="copySingle('ship_address_val', this)"><i class="fas fa-copy"></i> Copy</button>
+                            </div>
+                        </div>
+                    </div>
+                    <h6 class="fw-bold text-dark mb-3"><i class="fas fa-pen me-2"></i>Manual Entry</h6>
+                    <div class="mb-2">
+                        <label class="small fw-bold text-muted mb-1">Courier Order ID (Opt)</label>
+                        <input type="text" name="courier_order_id" id="ship_order_id" class="form-control form-control-sm fw-bold bg-light" placeholder="e.g. STEAD-98765">
+                    </div>
+                    <div class="mb-2">
+                        <label class="small fw-bold text-muted mb-1">Tracking ID</label>
+                        <input type="text" name="tracking_id" id="ship_tracking_id" class="form-control form-control-sm border-primary fw-bold" placeholder="e.g. 100234X" required>
+                    </div>
+
+                    <!-- ✅ Verify Button -->
+                    <button type="button" class="btn btn-warning fw-bold w-100 mb-2" onclick="verifySteadfast()">
+                        <i class="fas fa-search me-2"></i>Steadfast এ Verify করুন
+                    </button>
+
+                    <!-- Result Box -->
+                    <div id="verifyResult" style="display:none;" class="rounded-3 p-3 border mb-2"></div>
+                </div>
+                <div class="modal-footer border-0 bg-light rounded-bottom-4">
+                    <button type="button" class="btn btn-outline-dark fw-bold" data-bs-dismiss="modal">Close</button>
+                    <button type="submit" class="btn btn-primary fw-bold px-4"><i class="fas fa-save me-2"></i>Save Tracking</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+// ===================== BULK SELECT LOGIC =====================
+let currentTabForBulk = '';
+
+function updateBulkBar(tabName) {
+    currentTabForBulk = tabName || currentTabForBulk;
+    let selector = '';
+    if(currentTabForBulk === 'Confirmed') selector = '#ready_tab .steadfast-check:checked';
+    else if(currentTabForBulk === 'Shipped') selector = '#packaging_tab .steadfast-check:checked';
+    
+    const checked = document.querySelectorAll(selector);
+    const bar = document.getElementById('bulkBar');
+    document.getElementById('selectedCount').textContent = checked.length;
+
+    // Card highlight
+    document.querySelectorAll('.steadfast-check').forEach(cb => {
+        const card = document.getElementById('card-' + cb.value);
+        if (card) card.classList.toggle('card-selected', cb.checked);
+    });
+
+    if (checked.length > 0) {
+        bar.style.display = 'flex';
+        const actionsDiv = document.getElementById('bulkBarActions');
+        if(currentTabForBulk === 'Confirmed') {
+            actionsDiv.innerHTML = `<button class="btn btn-outline-light btn-sm" onclick="clearSelection()"><i class="fas fa-times me-1"></i> Clear</button>
+                                    <button class="btn btn-warning fw-bold px-4" onclick="sendBulkSteadfast()" id="bulkSendBtn"><i class="fas fa-paper-plane me-2"></i> API Bulk Send</button>`;
+        } else {
+            actionsDiv.innerHTML = `<button class="btn btn-outline-light btn-sm" onclick="clearSelection()"><i class="fas fa-times me-1"></i> Clear</button>
+                                    <button class="btn btn-primary fw-bold px-4" onclick="bulkPrintAndMark()" id="bulkPrintBtn"><i class="fas fa-print me-2"></i> Bulk Print & Mark Done</button>`;
+        }
+    } else {
+        bar.style.display = 'none';
+    }
+}
+
+let allSelectedReady = false;
+let allSelectedPkg = false;
+
+function toggleSelectAll(tabId) {
+    let selector = '#' + tabId + ' .steadfast-check';
+    let btnId = tabId === 'ready_tab' ? 'selectAllBtn_ready' : 'selectAllBtn_pkg';
+    let statusName = tabId === 'ready_tab' ? 'Confirmed' : 'Packaging';
+    
+    if (tabId === 'ready_tab') {
+        allSelectedReady = !allSelectedReady;
+        document.querySelectorAll(selector).forEach(cb => cb.checked = allSelectedReady);
+        document.getElementById(btnId).innerHTML = allSelectedReady ? '<i class="fas fa-square me-1"></i> সব Deselect' : '<i class="fas fa-check-square me-1"></i> সব Select';
+    } else {
+        allSelectedPkg = !allSelectedPkg;
+        document.querySelectorAll(selector).forEach(cb => cb.checked = allSelectedPkg);
+        document.getElementById(btnId).innerHTML = allSelectedPkg ? '<i class="fas fa-square me-1"></i> সব Deselect' : '<i class="fas fa-check-square me-1"></i> সব Select';
+    }
+    updateBulkBar(statusName);
+}
+
+function clearSelection() {
+    document.querySelectorAll('.steadfast-check').forEach(cb => cb.checked = false);
+    allSelectedReady = false; allSelectedPkg = false;
+    if(document.getElementById('selectAllBtn_ready')) document.getElementById('selectAllBtn_ready').innerHTML = '<i class="fas fa-check-square me-1"></i> সব Select';
+    if(document.getElementById('selectAllBtn_pkg')) document.getElementById('selectAllBtn_pkg').innerHTML = '<i class="fas fa-check-square me-1"></i> সব Select';
+    updateBulkBar();
+}
+
+// ===================== PACKAGING ACTIONS =====================
+// 🔴 Safe Single Mark Done (ভুলে ক্লিক লাগা এড়াতে)
+function confirmMarkPackaged(inv) {
+    if(confirm("⚠️ নিশ্চিত করুন!\n\nআপনি কি নিশ্চিত যে " + inv + " এর প্যাকেজিং শেষ এবং লেবেল লাগানো হয়েছে?\n\n(এটি Shipped হিসেবে History-তে চলে যাবে)")) {
+        let fd = new FormData();
+        fd.append('invoice_no', inv);
+        fetch('/mark_packaged', { method: 'POST', body: fd })
+        .then(() => { location.reload(); });
+    }
+}
+
+
+// 🔴 Bulk Print & Safe Mark Done (একসাথে ১০টা প্রিন্ট করার জন্য)
+function bulkPrintAndMark() {
+    const checked = document.querySelectorAll('#packaging_tab .steadfast-check:checked');
+    if (checked.length === 0) { alert('কোনো order select করা হয়নি!'); return; }
+    
+    if(!confirm("⚠️ আপনি কি নিশ্চিত যে সিলেক্ট করা " + checked.length + " টি অর্ডারের প্যাকেজিং শেষ?")) {
+        return;
+    }
+    
+    let invoices = Array.from(checked).map(cb => cb.value);
+    
+    // 🔴 এখানে পরিবর্তন করা হয়েছে: সবগুলো ইনভয়েস একসাথে নতুন ট্যাবে ওপেন হবে
+    let printUrl = '/bulk_print_packaging?invoices=' + invoices.join(',');
+    window.open(printUrl, '_blank');
+    
+    // ব্যাকগ্রাউন্ডে ইনভয়েসগুলো Shipped হিসেবে মার্ক করা হচ্ছে
+    let fd = new FormData();
+    fd.append('invoices', JSON.stringify(invoices));
+    
+    fetch('/bulk_mark_packaged', { method: 'POST', body: fd })
+    .then(() => { 
+        setTimeout(() => { location.reload(); }, 1500); 
+    });
+}
+
+// ===================== API SEND ACTIONS =====================
+function sendBulkSteadfast() {
+    const checked = document.querySelectorAll('#ready_tab .steadfast-check:checked');
+    if (checked.length === 0) { alert('কোনো order select করা হয়নি!'); return; }
+
+    const invoices = Array.from(checked).map(cb => cb.value);
+    const btn = document.getElementById('bulkSendBtn');
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>পাঠানো হচ্ছে...';
+
+    fetch('/api/bulk_steadfast', {
+        method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({invoices: invoices})
+    })
+    .then(res => res.json())
+    .then(data => {
+        if (data.status !== 'success') {
+            alert('❌ Error: ' + data.message);
+            btn.disabled = false; btn.innerHTML = '<i class="fas fa-paper-plane me-2"></i> API Bulk Send';
+            return;
+        }
+        alert("✅ Successfully sent " + data.success_count + " orders to API!");
+        location.reload();
+    })
+    .catch(() => {
+        alert('❌ Network/System Error!');
+        btn.disabled = false; btn.innerHTML = '<i class="fas fa-paper-plane me-2"></i> API Bulk Send';
+    });
+}
+
+function autoSteadfast(inv, btn) {
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Sending...';
+    btn.disabled = true;
+    let fd = new FormData();
+    fd.append('invoice_no', inv);
+    fetch('/api/send_steadfast', { method: 'POST', body: fd })
+    .then(res => res.json())
+    .then(data => {
+        if(data.status === 'success') {
+            alert("✅ " + data.message);
+            location.reload(); 
+        } else {
+            alert("❌ Error: " + data.message);
+            btn.innerHTML = '<i class="fas fa-paper-plane me-1"></i> API Send';
+            btn.disabled = false;
+        }
+    }).catch(() => {
+        alert("❌ System/Internet Error!");
+        btn.innerHTML = '<i class="fas fa-paper-plane me-1"></i> API Send';
+        btn.disabled = false;
+    });
+}
+
+// ===================== MODAL FUNCTIONS =====================
+function openCancelModal(inv, cname, redirectTo) {
+    document.getElementById('cancel_inv').value = inv;
+    document.getElementById('cancel_inv_display').innerText = inv;
+    document.getElementById('cancel_cname').innerText = cname;
+    document.getElementById('cancel_redirect').value = redirectTo;
+    new bootstrap.Modal(document.getElementById('cancelModal')).show();
+}
+
+function openShipModalFromBtn(btn) {
+    openShipModal(btn.dataset.inv, btn.dataset.name, btn.dataset.mobile,
+        btn.dataset.address, btn.dataset.thana, btn.dataset.district,
+        btn.dataset.net, btn.dataset.adv);
+}
+
+function openShipModal(inv, name, mobile, address, thana, district, net, adv) {
+    document.getElementById('ship_inv').value = inv;
+    document.getElementById('ship_inv_display').innerText = "Invoice: " + inv;
+    document.getElementById('ship_name_val').value = name;
+    document.getElementById('ship_mobile_val').value = mobile;
+    document.getElementById('ship_district_val').value = district || 'N/A';
+    document.getElementById('ship_thana_val').value = thana || 'N/A';
+    document.getElementById('ship_address_val').value = address || 'N/A';
+    new bootstrap.Modal(document.getElementById('shipModal')).show();
+}
+
+
+function openConfirmModalFromBtn(btn) {
+    document.getElementById('conf_inv').value = btn.dataset.inv;
+    document.getElementById('conf_inv_display').innerText = "Invoice: " + btn.dataset.inv;
+    document.getElementById('conf_name').innerText = btn.dataset.name;
+    document.getElementById('conf_mobile').innerText = btn.dataset.mobile;
+    document.getElementById('conf_bill').innerText = btn.dataset.bill;
+    document.getElementById('conf_items').innerHTML = btn.dataset.items; 
+    new bootstrap.Modal(document.getElementById('confirmModal')).show();
+}
+
+function copySingle(elementId, btn) {
+    var copyText = document.getElementById(elementId);
+    copyText.select();
+    copyText.setSelectionRange(0, 99999);
+    navigator.clipboard.writeText(copyText.value).then(() => {
+        let originalHtml = btn.innerHTML;
+        btn.innerHTML = '<i class="fas fa-check text-success"></i>';
+        setTimeout(() => { btn.innerHTML = originalHtml; }, 1500);
+    });
+}
+
+document.addEventListener("DOMContentLoaded", function() {
+    let mainTab = localStorage.getItem('activeQueueTab');
+    if (mainTab) {
+        let triggerEl = document.querySelector('button[data-bs-target="' + mainTab + '"]');
+        if(triggerEl) new bootstrap.Tab(triggerEl).show();
+    }
+    document.querySelectorAll('#queueTabs button[data-bs-toggle="tab"]').forEach(tab => {
+        tab.addEventListener('shown.bs.tab', function (e) {
+            localStorage.setItem('activeQueueTab', e.target.getAttribute('data-bs-target'));
+            clearSelection(); // ট্যাব বদলালে সিলেকশন ক্লিয়ার হবে
+        });
+    });
+});
+
+    // Show green "New" badge for freshly printed batches
+    document.querySelectorAll(".checklist-first-badge").forEach(el => {
+        const bid = el.dataset.bid;
+        if (sessionStorage.getItem("new_batch_" + bid)) {
+            el.style.display = "inline-block";
+        }
+    });
+
+    // Show green New badge for freshly printed batches
+    document.querySelectorAll('.checklist-first-badge').forEach(el => {
+        const bid = el.dataset.bid;
+        if (sessionStorage.getItem('new_batch_' + bid)) {
+            el.style.display = 'inline-block';
+        }
+    });
+function verifySteadfast() {
+    const orderId   = document.getElementById('ship_order_id').value.trim();
+    const trackingId = document.getElementById('ship_tracking_id').value.trim();
+    const resultBox = document.getElementById('verifyResult');
+
+    if (!orderId && !trackingId) {
+        resultBox.style.display = 'block';
+        resultBox.className = 'rounded-3 p-3 border mb-2 bg-danger text-white fw-bold';
+        resultBox.innerHTML = '❌ Order ID বা Tracking ID দিন!';
+        return;
+    }
+
+    resultBox.style.display = 'block';
+    resultBox.className = 'rounded-3 p-3 border mb-2 bg-light';
+    resultBox.innerHTML = '<i class="fas fa-spinner fa-spin me-2"></i>Steadfast চেক করা হচ্ছে...';
+
+    let fd = new FormData();
+    fd.append('courier_order_id', orderId);
+    fd.append('tracking_id', trackingId);
+
+    fetch('/api/verify_steadfast_order', { method: 'POST', body: fd })
+    .then(res => res.json())
+    .then(data => {
+        if (data.status === 'success') {
+            const d = data.details;
+            resultBox.className = 'rounded-3 p-3 border mb-2 bg-success bg-opacity-10 border-success';
+            resultBox.innerHTML = `
+                <div class="fw-bold text-success mb-2"><i class="fas fa-check-circle me-1"></i>${data.message}</div>
+                <table class="table table-sm table-borderless mb-0" style="font-size:13px;">
+                    <tr><td class="fw-bold text-muted">👤 নাম</td><td class="fw-bold">${d.recipient}</td></tr>
+                    <tr><td class="fw-bold text-muted">📞 ফোন</td><td class="fw-bold">${d.phone}</td></tr>
+                    <tr><td class="fw-bold text-muted">📍 ঠিকানা</td><td class="fw-bold">${d.address}</td></tr>
+                    <tr><td class="fw-bold text-muted">💰 COD</td><td class="fw-bold text-danger">৳${d.cod}</td></tr>
+                    <tr><td class="fw-bold text-muted">📦 Status</td><td><span class="badge bg-primary">${d.delivery_status}</span></td></tr>
+                    <tr><td class="fw-bold text-muted">🔖 Tracking</td><td class="fw-bold text-primary">${d.tracking_code}</td></tr>
+                    <tr><td class="fw-bold text-muted">📅 Created</td><td>${d.created_at}</td></tr>
+                </table>`;
+        } else {
+            resultBox.className = 'rounded-3 p-3 border mb-2 bg-danger bg-opacity-10 border-danger';
+            resultBox.innerHTML = `<div class="fw-bold text-danger"><i class="fas fa-times-circle me-1"></i>${data.message}</div>`;
+        }
+    })
+    .catch(() => {
+        resultBox.className = 'rounded-3 p-3 border mb-2 bg-danger text-white';
+        resultBox.innerHTML = '❌ Network Error! আবার চেষ্টা করুন।';
+    });
+}
+</script>
+{% endblock %}

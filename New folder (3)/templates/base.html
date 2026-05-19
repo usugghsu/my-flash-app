@@ -1,0 +1,1088 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+    <title>{{ shop_name }} ERP - Pro Dashboard</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+    <style>
+        /* 🛰 Live Blink Animation */
+        .liveBlinkIcon {
+            animation: livePulse 1.8s infinite;
+        }
+        @keyframes livePulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.3; transform: scale(0.9); }
+        }
+        /* ── Global ── */
+        * { box-sizing: border-box; }
+        body {
+            background-color: #f4f7f6;
+            display: flex;
+            height: 100vh;
+            margin: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            overflow: hidden;
+        }
+
+        /* ══════════════════════════════════════
+           SIDEBAR
+        ══════════════════════════════════════ */
+        .sidebar {
+            width: 268px;
+            min-width: 268px;
+            background: linear-gradient(175deg, #0f2d6b 0%, #1155cc 45%, #0a3d91 100%);
+            color: white;
+            padding: 0;
+            overflow-y: auto;
+            overflow-x: hidden;
+            transition: margin-left 0.35s cubic-bezier(0.4,0,0.2,1),
+                        width 0.35s cubic-bezier(0.4,0,0.2,1),
+                        min-width 0.35s cubic-bezier(0.4,0,0.2,1);
+            z-index: 1000;
+            height: 100vh;
+            flex-shrink: 0;
+            box-shadow: 4px 0 24px rgba(17,85,204,0.25);
+            scrollbar-width: thin;
+            scrollbar-color: rgba(255,255,255,0.15) transparent;
+        }
+        .sidebar::-webkit-scrollbar { width: 4px; }
+        .sidebar::-webkit-scrollbar-track { background: transparent; }
+        .sidebar::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.15); border-radius: 4px; }
+        .sidebar.hidden { margin-left: -268px; }
+
+        /* ── Brand / Logo ── */
+        .sidebar-brand {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-size: 16px;
+            font-weight: 900;
+            color: #ffffff;
+            margin: 0;
+            padding: 0 14px;
+            letter-spacing: 0.3px;
+            background: #0d3278; /* ফিক্স: ট্রান্সপারেন্ট বাদ দিয়ে সলিড কালার দেওয়া হলো */
+            border-bottom: 1px solid rgba(255,255,255,0.15);
+            text-shadow: 1px 1px 3px rgba(0,0,0,0.4);
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            height: 64px;
+            min-height: 64px;
+            max-height: 64px;
+            flex-shrink: 0;
+        }
+        .sidebar-brand-inner {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex: 1;
+            min-width: 0;
+            overflow: hidden;
+        }
+        .sidebar-brand-inner .brand-text {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            max-width: 145px;
+            font-size: 16px;
+            font-weight: 900;
+            line-height: 1.25;
+        }
+        .brand-erp-tag {
+            display: block;
+            font-size: 10px;
+            font-weight: 600;
+            color: #f6c23e;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+        }
+        #sidebarLockBtn {
+            flex-shrink: 0;
+            margin-left: 8px;
+            background: rgba(255,255,255,0.1);
+            border: 1px solid rgba(255,255,255,0.15);
+            color: #f6c23e;
+            font-size: 13px;
+            cursor: pointer;
+            padding: 5px 8px;
+            border-radius: 6px;
+            transition: all 0.2s;
+        }
+        #sidebarLockBtn:hover {
+            background: rgba(255,255,255,0.2);
+        }
+
+        /* ── Nav Body ── */
+        .sidebar-nav-body { padding: 14px 12px 24px; margin-top: 0; }
+
+        /* ── Category Label ── */
+        .menu-category {
+            font-size: 10.5px;
+            text-transform: uppercase;
+            color: rgba(246,194,62,0.9);
+            font-weight: 800;
+            margin-top: 20px;
+            margin-bottom: 6px;
+            letter-spacing: 1.5px;
+            padding: 0 8px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .menu-category::after {
+            content: '';
+            flex: 1;
+            height: 1px;
+            background: rgba(246,194,62,0.2);
+        }
+
+        /* ── Nav Icon ── */
+        .nav-icon {
+            width: 28px;
+            height: 28px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 7px;
+            background: rgba(255,255,255,0.1);
+            margin-right: 10px;
+            font-size: 13px;
+            flex-shrink: 0;
+            transition: background 0.3s;
+        }
+
+        /* ── Main Link ── */
+        .sidebar a.main-link {
+            display: flex;
+            align-items: center;
+            color: #ffffff;
+            text-decoration: none;
+            padding: 9px 10px;
+            margin-bottom: 3px;
+            border-radius: 8px;
+            font-weight: 600;
+            transition: all 0.25s ease;
+            font-size: 13px;
+            text-shadow: 0 1px 2px rgba(0,0,0,0.3);
+        }
+        .sidebar a.main-link:hover {
+            background: rgba(255,255,255,0.18);
+            color: #ffffff;
+            transform: translateX(3px);
+        }
+        .sidebar a.main-link:hover .nav-icon { background: rgba(255,255,255,0.25); }
+        .sidebar a.main-link.active-link {
+            background: rgba(255,255,255,0.18);
+            color: #f6c23e;
+            font-weight: 700;
+        }
+
+        /* ── Quick Links Box ── */
+        .quick-links {
+            background: rgba(0,0,0,0.18);
+            border-radius: 10px;
+            padding: 6px;
+            margin-bottom: 12px;
+            border: 1px solid rgba(255,255,255,0.07);
+        }
+        .quick-links a.main-link {
+            padding: 8px 10px;
+            margin-bottom: 2px;
+            border-left: 3px solid transparent;
+            color: #ffffff;
+        }
+        .quick-links a.main-link:hover {
+            background: rgba(255,255,255,0.15);
+            border-left: 3px solid #f6c23e;
+            color: #ffffff;
+            transform: translateX(2px);
+        }
+
+        /* ── Dropdown Wrapper ── */
+        .dropdown-wrapper {
+            display: flex;
+            align-items: center;
+            background: none;
+            border-radius: 8px;
+            margin-bottom: 2px;
+            transition: background 0.25s;
+            cursor: pointer;
+        }
+        .dropdown-wrapper:hover { background: rgba(255,255,255,0.1); }
+        .dropdown-wrapper:hover .nav-icon { background: rgba(255,255,255,0.2); }
+
+        .dropdown-main-link {
+            flex-grow: 1;
+            padding: 9px 10px;
+            color: #ffffff;
+            text-decoration: none;
+            font-size: 13px;
+            font-weight: 600;
+            transition: color 0.25s;
+            border-radius: 8px 0 0 8px;
+            display: flex;
+            align-items: center;
+            text-shadow: 0 1px 2px rgba(0,0,0,0.3);
+        }
+        .dropdown-main-link:hover { color: #ffffff; }
+
+        .dropdown-arrow {
+            background: transparent;
+            border: none;
+            padding: 9px 13px;
+            color: rgba(255,255,255,0.75);
+            cursor: pointer;
+            transition: transform 0.3s ease, color 0.25s, background 0.25s;
+            border-radius: 0 8px 8px 0;
+            outline: none;
+            font-size: 11px;
+        }
+        .dropdown-arrow:hover { color: #ffffff; background: rgba(255,255,255,0.15); }
+        .dropdown-wrapper.active-btn .dropdown-arrow { color: #f6c23e; }
+        .dropdown-wrapper.active-btn .dropdown-arrow i { transform: rotate(180deg); }
+        .dropdown-wrapper.active-btn { background: rgba(255,255,255,0.08); }
+
+        /* ── Dropdown Container ── */
+        .dropdown-container {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.35s cubic-bezier(0.4,0,0.2,1);
+            background: rgba(0,0,0,0.15);
+            border-radius: 0 0 8px 8px;
+            margin-bottom: 4px;
+            border-left: 2px solid rgba(246,194,62,0.25);
+            margin-left: 14px;
+        }
+        .dropdown-container a {
+            color: rgba(255,255,255,0.9);
+            text-decoration: none;
+            display: flex;
+            align-items: center;
+            padding: 7px 12px;
+            font-size: 12.5px;
+            font-weight: 500;
+            transition: all 0.2s;
+            gap: 8px;
+            text-shadow: 0 1px 2px rgba(0,0,0,0.2);
+        }
+        .dropdown-container a .nav-icon {
+            width: 22px;
+            height: 22px;
+            font-size: 11px;
+            background: rgba(255,255,255,0.07);
+        }
+        .dropdown-container a:hover {
+            color: #ffffff;
+            background: rgba(255,255,255,0.09);
+            padding-left: 16px;
+        }
+        .dropdown-container a:hover .nav-icon { background: rgba(255,255,255,0.18); }
+
+        /* ── Activity Reports (Special) ── */
+        .activity-reports-wrapper {
+            background: linear-gradient(45deg, #0f9b73, #38ef7d) !important;
+            border-radius: 8px !important;
+            margin-top: 5px;
+            box-shadow: 0 4px 18px rgba(56,239,125,0.4);
+            animation: pulse-glow-green 2.5s infinite;
+        }
+        .activity-reports-wrapper .dropdown-main-link {
+            color: #ffffff !important;
+            font-size: 13.5px !important;
+            font-weight: 800 !important;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        .activity-reports-wrapper .dropdown-arrow { color: #ffffff !important; }
+        .activity-reports-wrapper .nav-icon { background: rgba(255,255,255,0.2) !important; }
+        @keyframes pulse-glow-green {
+            0%   { box-shadow: 0 0 0 0 rgba(56,239,125,0.7); }
+            70%  { box-shadow: 0 0 0 10px rgba(56,239,125,0); }
+            100% { box-shadow: 0 0 0 0 rgba(56,239,125,0); }
+        }
+
+        /* ── WhatsApp Support Button ── */
+        .contact-support-btn {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: linear-gradient(135deg, #25d366, #128c7e);
+            color: #ffffff !important;
+            text-decoration: none;
+            padding: 11px 14px;
+            border-radius: 10px;
+            font-weight: 700;
+            font-size: 13px;
+            margin-bottom: 8px;
+            border: none;
+            cursor: pointer;
+            width: 100%;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 16px rgba(37,211,102,0.35);
+            animation: pulse-whatsapp 2.5s infinite;
+            position: relative;
+            overflow: hidden;
+        }
+        .contact-support-btn::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -60%;
+            width: 50%;
+            height: 200%;
+            background: rgba(255,255,255,0.15);
+            transform: skewX(-20deg);
+            transition: left 0.5s ease;
+        }
+        .contact-support-btn:hover::before { left: 120%; }
+        .contact-support-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 22px rgba(37,211,102,0.55);
+            color: #ffffff !important;
+        }
+        .contact-support-btn .support-icon {
+            width: 32px;
+            height: 32px;
+            background: rgba(255,255,255,0.2);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 15px;
+            flex-shrink: 0;
+        }
+        .contact-support-btn .support-text small {
+            font-size: 10px;
+            opacity: 0.85;
+            display: block;
+            font-weight: 500;
+        }
+        @keyframes pulse-whatsapp {
+            0%   { box-shadow: 0 0 0 0 rgba(37,211,102,0.5); }
+            70%  { box-shadow: 0 0 0 8px rgba(37,211,102,0); }
+            100% { box-shadow: 0 0 0 0 rgba(37,211,102,0); }
+        }
+        .whatsapp-badge {
+            background: #ff4757;
+            color: white;
+            font-size: 9px;
+            font-weight: 800;
+            padding: 2px 5px;
+            border-radius: 20px;
+            margin-left: auto;
+            animation: blink-badge 1.5s infinite;
+        }
+        @keyframes blink-badge {
+            0%, 100% { opacity: 1; }
+            50%       { opacity: 0.5; }
+        }
+
+        /* ── Divider ── */
+        .sidebar-divider {
+            border: none;
+            border-top: 1px solid rgba(255,255,255,0.1);
+            margin: 10px 0;
+        }
+
+        /* ══════════════════════════════════════
+           CONTENT AREA
+        ══════════════════════════════════════ */
+        .content {
+            flex-grow: 1;
+            padding: 25px;
+            overflow-y: auto;
+            transition: all 0.4s ease;
+            height: 100vh;
+        }
+        .top-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+            background: white;
+            padding: 15px 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+        }
+        .toggle-btn {
+            background: transparent;
+            border: none;
+            font-size: 20px;
+            color: #1155cc;
+            cursor: pointer;
+            margin-right: 15px;
+            transition: 0.2s;
+        }
+        .toggle-btn:hover { color: #f6c23e; }
+
+        .user-profile { display: flex; align-items: center; }
+        .user-profile img {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            border: 2px solid #1155cc;
+            margin-right: 10px;
+            object-fit: cover;
+        }
+        .user-name  { font-weight: 800; color: #333; font-size: 14px; margin: 0; }
+        .user-role  { font-size: 11px; color: #888; font-weight: 600; margin: 0; }
+
+        /* ══════════════════════════════════════
+           📱 MOBILE RESPONSIVE
+        ══════════════════════════════════════ */
+        @media (max-width: 768px) {
+            body { overflow: auto; }
+
+            .sidebar {
+                position: fixed;
+                left: -268px;
+                top: 0;
+                height: 100vh;
+                z-index: 9999;
+                transition: left 0.3s ease;
+                box-shadow: 4px 0 20px rgba(0,0,0,0.3);
+            }
+            .sidebar.mobile-open {
+                left: 0 !important;
+                margin-left: 0 !important;
+            }
+            .sidebar.hidden { margin-left: 0 !important; }
+
+            .sidebar-overlay {
+                display: none;
+                position: fixed;
+                top: 0; left: 0;
+                width: 100vw; height: 100vh;
+                background: rgba(0,0,0,0.5);
+                z-index: 9998;
+            }
+            .sidebar-overlay.active { display: block; }
+
+            .content {
+                padding: 12px 10px;
+                width: 100%;
+                height: auto;
+                min-height: 100vh;
+                overflow-x: hidden;
+            }
+            .top-header {
+                padding: 10px 12px;
+                margin-bottom: 15px;
+                flex-wrap: wrap;
+                gap: 8px;
+            }
+            .top-header h4 { font-size: 14px; }
+            .user-name { font-size: 12px; }
+            .user-role { font-size: 10px; }
+            .user-profile img { width: 32px; height: 32px; }
+
+            .table-responsive { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+            table { min-width: 600px; font-size: 12px; }
+            table th, table td { padding: 6px 8px !important; white-space: nowrap; }
+
+            .card { margin-bottom: 12px; }
+            .card-body { padding: 12px; }
+            .btn { font-size: 13px; padding: 6px 10px; }
+            .btn-sm { font-size: 11px; padding: 4px 8px; }
+            input, select, textarea { font-size: 16px !important; }
+            .col-md-3, .col-md-4, .col-md-6 { margin-bottom: 10px; }
+
+            #desktopToggle { display: none !important; }
+            #mobileMenuBtn { display: flex !important; }
+        }
+
+        @media (min-width: 769px) {
+            #mobileMenuBtn { display: none !important; }
+            .sidebar-overlay { display: none !important; }
+            #desktopToggle { display: inline-block !important; }
+        }
+
+        /* Mobile hamburger button */
+        #mobileMenuBtn {
+            display: none;
+            align-items: center;
+            justify-content: center;
+            background: #1155cc;
+            border: none;
+            color: white;
+            width: 38px;
+            height: 38px;
+            border-radius: 8px;
+            font-size: 18px;
+            cursor: pointer;
+            margin-right: 10px;
+        }
+    </style>
+    {% block head %}{% endblock %}
+</head>
+<body>
+
+    <div class="sidebar-overlay" id="sidebarOverlay"></div>
+
+    <!-- ⚡ Apply sidebar state instantly before render to prevent flash -->
+    <script>
+    (function(){
+        var state  = localStorage.getItem('sidebar_state');
+        var locked = localStorage.getItem('sidebarLocked') === 'true';
+        if (state === 'closed' && !locked) {
+            document.write('<style id="_sidebarInitStyle">#sidebar{margin-left:-268px!important;transition:none!important}</style>');
+        }
+    })();
+    </script>
+
+    <!-- ════════════════════════════════════════
+         SIDEBAR
+    ════════════════════════════════════════ -->
+    <div class="sidebar" id="sidebar">
+
+        <!-- Brand -->
+        <div class="sidebar-brand">
+            <div class="sidebar-brand-inner">
+                {% if logo_url %}
+                    <img src="{{ logo_url }}" style="width:32px;height:32px;border-radius:50%;object-fit:cover;border:2px solid #f6c23e;flex-shrink:0;">
+                {% else %}
+                    <span class="nav-icon" style="margin-right:0;background:rgba(246,194,62,0.2);color:#f6c23e;width:32px;height:32px;border-radius:8px;">
+                        <i class="fas fa-bolt"></i>
+                    </span>
+                {% endif %}
+                <span class="brand-text">
+                    {{ shop_name }}
+                    <span class="brand-erp-tag">ERP System</span>
+                </span>
+            </div>
+            <button id="sidebarLockBtn" title="Sidebar বন্ধ করুন">
+                <i class="fas fa-angles-left"></i>
+            </button>
+        </div>
+
+        <!-- Nav Body -->
+        <div class="sidebar-nav-body">
+
+            <!-- Dashboard Home -->
+            <a href="/" class="main-link">
+                <span class="nav-icon"><i class="fas fa-house"></i></span>
+                Dashboard Home
+            </a>
+
+            <!-- Plan Badge -->
+            {% if current_plan == 'free' %}
+            <div class="text-center mb-2 mt-1">
+                <span class="badge" style="background:#6c757d;font-size:11px;"><i class="fas fa-circle-info me-1"></i>Free Plan</span>
+                <a href="/settings" style="font-size:10px;color:#ffc107;display:block;margin-top:2px;"><i class="fas fa-arrow-up me-1"></i>Upgrade to Pro</a>
+            </div>
+            {% elif current_plan == 'pro' %}
+            <div class="text-center mb-2 mt-1">
+                <span class="badge" style="background:#0d6efd;font-size:11px;"><i class="fas fa-star me-1"></i>Pro Plan</span>
+            </div>
+            {% else %}
+            <div class="text-center mb-2 mt-1">
+                <span class="badge" style="background:linear-gradient(90deg,#f7971e,#ffd200);color:#000;font-size:11px;"><i class="fas fa-crown me-1"></i>Premium Plan</span>
+            </div>
+            {% endif %}
+
+            <!-- ── Quick Access ── -->
+            <div class="menu-category">Quick Access</div>
+            <div class="quick-links">
+                <a href="/invoice" class="main-link">
+                    <span class="nav-icon" style="background:rgba(246,166,35,0.25);color:#f6a623;box-shadow:0 0 0 1px rgba(246,166,35,0.3);">
+                        <i class="fas fa-file-invoice"></i>
+                    </span>
+                    New Invoice (Bill)
+                </a>
+                <a href="/stock" class="main-link">
+                    <span class="nav-icon" style="background:rgba(77,171,247,0.25);color:#4dabf7;box-shadow:0 0 0 1px rgba(77,171,247,0.3);">
+                        <i class="fas fa-boxes-stacked"></i>
+                    </span>
+                    Product &amp; Stock
+                </a>
+                {% if plan_level >= 2 %}
+                <a href="/delivery_queue" class="main-link">
+                    <span class="nav-icon" style="background:rgba(162,103,232,0.25);color:#c77dff;box-shadow:0 0 0 1px rgba(162,103,232,0.3);">
+                        <i class="fas fa-truck"></i>
+                    </span>
+                    Delivery Queue
+                </a>
+                {% endif %}
+                {% if plan_level >= 3 %}
+                <a href="/customers" class="main-link">
+                    <span class="nav-icon" style="background:rgba(46,213,115,0.25);color:#2ed573;box-shadow:0 0 0 1px rgba(46,213,115,0.3);">
+                        <i class="fas fa-users"></i>
+                    </span>
+                    Customer Database
+                </a>
+                {% endif %}
+            </div>
+
+            <!-- ── Modules ── -->
+            <div class="menu-category">Modules</div>
+
+            <!-- Billing & Sales -->
+            <div class="dropdown-wrapper">
+                <a href="/billing_sales" class="dropdown-main-link">
+                    <span class="nav-icon"><i class="fas fa-money-bill-wave"></i></span>
+                    Billing &amp; Sales
+                </a>
+                <button class="dropdown-arrow"><i class="fas fa-caret-down"></i></button>
+            </div>
+            <div class="dropdown-container">
+            
+                {% if plan_level >= 2 %}
+                <a href="/due_collection"><span class="nav-icon"><i class="fas fa-hand-holding-dollar"></i></span> Due Collection</a>
+                <a href="/return_exchange"><span class="nav-icon"><i class="fas fa-rotate"></i></span> Return &amp; Exchange</a>
+                {% endif %}
+            </div>
+
+            <!-- Purchase & Stock -->
+            <div class="dropdown-wrapper">
+                <a href="/purchase_section" class="dropdown-main-link">
+                    <span class="nav-icon"><i class="fas fa-cart-shopping"></i></span>
+                    Purchase &amp; Stock
+                </a>
+                <button class="dropdown-arrow"><i class="fas fa-caret-down"></i></button>
+            </div>
+            <div class="dropdown-container">
+                <a href="/purchase"><span class="nav-icon"><i class="fas fa-plus"></i></span> New Purchase</a>
+                {% if plan_level >= 2 %}
+                <a href="/party"><span class="nav-icon"><i class="fas fa-handshake"></i></span> Party Ledger</a>
+                <a href="/expenses"><span class="nav-icon"><i class="fas fa-chart-line-down"></i></span> Expense Entry</a>
+                {% endif %}
+            </div>
+
+            <!-- Delivery System (PRO) -->
+            {% if plan_level >= 2 %}
+            <div class="dropdown-wrapper">
+                <a href="/delivery_section" class="dropdown-main-link">
+                    <span class="nav-icon"><i class="fas fa-rocket"></i></span>
+                    Delivery System
+                </a>
+                <button class="dropdown-arrow"><i class="fas fa-caret-down"></i></button>
+            </div>
+            <div class="dropdown-container">
+                <a href="/delivery_history"><span class="nav-icon"><i class="fas fa-scroll"></i></span> Delivery History</a>
+                <a href="/advanced_courier"><span class="nav-icon"><i class="fas fa-motorcycle"></i></span> Adv. Courier</a>
+            </div>
+            {% endif %}
+
+            <!-- Finance & Accounts (Superadmin only) -->
+            {% if session.get("role") == 'superadmin' %}
+            <div class="menu-category">Finance &amp; Accounts</div>
+
+            <div class="dropdown-wrapper">
+                <a href="/wallet_management" class="dropdown-main-link">
+                    <span class="nav-icon"><i class="fas fa-wallet"></i></span>
+                    All Capital &amp; Wallet
+                </a>
+                <button class="dropdown-arrow"><i class="fas fa-caret-down"></i></button>
+            </div>
+            <div class="dropdown-container">
+                <a href="/capital"><span class="nav-icon"><i class="fas fa-credit-card"></i></span> Capital &amp; Wallet</a>
+            </div>
+
+            {% if plan_level >= 2 %}
+            <div class="dropdown-wrapper">
+                <a href="/supplier_bank" class="dropdown-main-link">
+                    <span class="nav-icon"><i class="fas fa-building-columns"></i></span>
+                    Supplier &amp; Bank
+                </a>
+                <button class="dropdown-arrow"><i class="fas fa-caret-down"></i></button>
+            </div>
+            <div class="dropdown-container">
+                <a href="/supplier_payment"><span class="nav-icon"><i class="fas fa-money-bill-transfer"></i></span> Supplier Payment</a>
+                <a href="/loan_management"><span class="nav-icon"><i class="fas fa-landmark"></i></span> Bank Loan</a>
+            </div>
+            {% endif %}
+            {% endif %}
+
+            <!-- Premium: Activity & Reports -->
+            {% if plan_level >= 3 %}
+            <div class="menu-category" style="color:#ff9f43;font-size:13px;">Super Admin Eyes Only</div>
+            <div class="dropdown-wrapper activity-reports-wrapper">
+                <a href="/activity_reports" class="dropdown-main-link">
+                    <span class="nav-icon"><i class="fas fa-fire"></i></span>
+                    Activity &amp; Reports
+                </a>
+                <button class="dropdown-arrow"><i class="fas fa-caret-down"></i></button>
+            </div>
+            <div class="dropdown-container">
+                <a href="/daily_activity"><span class="nav-icon"><i class="fas fa-calendar-days"></i></span> Daily Activity Log</a>
+                <a href="/financial_report"><span class="nav-icon"><i class="fas fa-chart-line"></i></span> Financial Report</a>
+                
+            </div>
+            {% endif %}
+        
+
+            <br>
+
+            <!-- Settings & Security (Superadmin) -->
+            {% if session.get("role") == 'superadmin' %}
+                <a href="/settings" class="main-link mb-2" style="background:rgba(0,0,0,0.15);">
+                    <span class="nav-icon"><i class="fas fa-gear"></i></span> System Settings
+                </a>
+                {% if plan_level >= 3 %}
+                <a href="/security_log" class="main-link mb-2" style="background:rgba(255,107,107,0.2);color:#ffeb3b;">
+                    <span class="nav-icon"><i class="fas fa-shield-halved"></i></span> Security Logs
+                </a>
+                <a href="/settings/roles" class="main-link mb-2" style="background:rgba(100,200,100,0.15);">
+                    <span class="nav-icon"><i class="fas fa-user-shield"></i></span> Role Management
+                </a>
+                {% endif %}
+            {% endif %}
+
+            <hr class="sidebar-divider">
+
+            <!-- WhatsApp Support -->
+            <a href="https://wa.me/XXXXXXXXXX" target="_blank" class="contact-support-btn" rel="noopener">
+                <span class="support-icon"><i class="fab fa-whatsapp"></i></span>
+                <span class="support-text">
+                    Contact Support
+                    <small>WhatsApp এ Message করুন</small>
+                </span>
+                <span class="whatsapp-badge">LIVE</span>
+            </a>
+
+            <!-- Logout -->
+            <a href="/logout" class="main-link" style="background:rgba(220,53,69,0.2);color:#ffeb3b;border:1px solid rgba(220,53,69,0.4);border-radius:8px;">
+                <span class="nav-icon" style="background:rgba(220,53,69,0.3);"><i class="fas fa-right-from-bracket"></i></span>
+                LOGOUT
+            </a>
+
+        </div><!-- /.sidebar-nav-body -->
+    </div><!-- /.sidebar -->
+
+    <!-- ════════════════════════════════════════
+         MAIN CONTENT
+    ════════════════════════════════════════ -->
+    <div class="content" id="content">
+        <div class="top-header" style="gap:12px;">
+            <div class="d-flex align-items-center gap-2" style="flex-shrink:0;">
+                <button class="toggle-btn" id="desktopToggle" title="Toggle Sidebar">
+                    <i class="fas fa-bars"></i>
+                </button>
+                <button id="mobileMenuBtn" title="Menu">
+                    <i class="fas fa-bars"></i>
+                </button>
+            </div>
+
+            <!-- 🛰 LIVE STAFF TRACKER -->
+            <div style="flex:1; min-width:0; display:flex; align-items:center; gap:10px; background:#f8faff; border:1px solid #dde8ff; border-radius:10px; padding:7px 14px; overflow:hidden;">
+                <div style="flex-shrink:0; display:flex; flex-direction:column; align-items:center; line-height:1;">
+                    <i class="fas fa-satellite-dish liveBlinkIcon" style="color:#1155cc; font-size:16px;"></i>
+                    <span style="font-size:9px; font-weight:800; color:#1155cc; letter-spacing:1px; margin-top:2px;">LIVE</span>
+                </div>
+                <div style="width:1px; height:30px; background:#dde8ff; flex-shrink:0;"></div>
+                <div id="liveUserList" style="display:flex; gap:6px; overflow-x:auto; scrollbar-width:none; align-items:center; flex:1; padding:2px 0;">
+                    <span style="color:#aaa; font-size:12px; font-weight:600; white-space:nowrap;">✅ শুধু আপনি আছেন</span>
+                </div>
+                <span id="currentPageWorker" style="font-size:11px; color:#dc3545; font-weight:700; white-space:nowrap; flex-shrink:0;"></span>
+            </div>
+
+            <div class="user-profile" style="flex-shrink:0;">
+                <div class="user-info text-end me-2 d-none d-sm-block">
+                    <p class="user-name">{{ shop_name }}</p>
+                    <p class="user-role text-primary">
+                        {% if session.get("role") == 'superadmin' %}Super Admin{% else %}Staff Panel{% endif %}
+                    </p>
+                </div>
+                {% if logo_url %}
+                    <img src="{{ logo_url }}" alt="Profile">
+                {% else %}
+                    <img src="https://ui-avatars.com/api/?name=Admin&background=1155cc&color=fff&bold=true" alt="Profile">
+                {% endif %}
+            </div>
+        </div>
+
+        {% if license_warning %}
+        <div class="alert alert-danger fw-bold text-center shadow-sm border-2 border-danger mb-4" style="font-size:14px;">
+            {{ license_warning }}
+        </div>
+        {% endif %}
+
+        {% block content %}{% endblock %}
+
+    </div><!-- /.content -->
+
+    <!-- ════════════════════════════════════════
+         JAVASCRIPT
+    ════════════════════════════════════════ -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+    document.addEventListener("DOMContentLoaded", function () {
+
+        const sidebar       = document.getElementById("sidebar");
+        const lockBtn       = document.getElementById("sidebarLockBtn");
+        const overlay       = document.getElementById("sidebarOverlay");
+        const desktopToggle = document.getElementById("desktopToggle");
+        const mobileMenuBtn = document.getElementById("mobileMenuBtn");
+
+        // ── Shared toggle function ──
+        function toggleSidebar() {
+            var isHidden = sidebar.classList.toggle("hidden");
+            localStorage.setItem("sidebar_state", isHidden ? "closed" : "open");
+            if (lockBtn) {
+                lockBtn.innerHTML = isHidden
+                    ? '<i class="fas fa-angles-right"></i>'
+                    : '<i class="fas fa-angles-left"></i>';
+                lockBtn.title = isHidden ? "Sidebar খুলুন" : "Sidebar বন্ধ করুন";
+            }
+            var fd = new FormData(); fd.append("action", "collapse");
+            fetch("/api/sidebar/toggle", { method: "POST", body: fd }).catch(function(){});
+        }
+
+        // ── Restore sidebar state ──
+        if (localStorage.getItem("sidebar_state") === "closed") {
+            sidebar.classList.add("hidden");
+            if (lockBtn) {
+                lockBtn.innerHTML = '<i class="fas fa-angles-right"></i>';
+                lockBtn.title = "Sidebar খুলুন";
+            }
+        }
+
+        // Remove flash-prevention inline style after first frame
+        requestAnimationFrame(function () {
+            requestAnimationFrame(function () {
+                var tmp = document.getElementById("_sidebarInitStyle");
+                if (tmp) tmp.remove();
+                sidebar.style.transition = "";
+            });
+        });
+
+        // ── Restore scroll position ──
+        var savedScroll = localStorage.getItem("sidebarScrollPos");
+        if (savedScroll) sidebar.scrollTop = parseInt(savedScroll, 10);
+        sidebar.addEventListener("scroll", function () {
+            localStorage.setItem("sidebarScrollPos", sidebar.scrollTop);
+        });
+
+        // ── Collapse button (inside sidebar) ──
+        if (lockBtn) {
+            lockBtn.addEventListener("click", function (e) {
+                e.stopPropagation();
+                toggleSidebar();
+            });
+        }
+
+        // ── Dropdown Toggle ──
+        function openDropdown(wrapper) {
+            var c = wrapper.nextElementSibling;
+            if (c && c.classList.contains("dropdown-container")) {
+                wrapper.classList.add("active-btn");
+                c.style.maxHeight = c.scrollHeight + "px";
+            }
+        }
+        function toggleDropdown(wrapper) {
+            var c = wrapper.nextElementSibling;
+            if (!c || !c.classList.contains("dropdown-container")) return;
+            wrapper.classList.toggle("active-btn");
+            c.style.maxHeight = c.style.maxHeight ? null : c.scrollHeight + "px";
+        }
+
+        // Arrow buttons → toggle only
+        document.querySelectorAll(".dropdown-arrow").forEach(function (arrow) {
+            arrow.addEventListener("click", function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+                toggleDropdown(this.parentElement);
+            });
+        });
+
+        // Main links → open sidebar + expand + navigate
+        document.querySelectorAll(".dropdown-main-link").forEach(function (link) {
+            link.addEventListener("click", function (e) {
+                var wrapper   = this.parentElement;
+                var container = wrapper.nextElementSibling;
+                if (container && container.classList.contains("dropdown-container") && !container.style.maxHeight) {
+                    e.preventDefault();
+                    ensureSidebarOpen();
+                    localStorage.setItem("sidebar_state", "open");
+                    setTimeout(function () {
+                        openDropdown(wrapper);
+                        setTimeout(function () {
+                            var href = wrapper.querySelector(".dropdown-main-link").getAttribute("href");
+                            if (href && href !== "#") window.location.href = href;
+                        }, 280);
+                    }, 60);
+                }
+            });
+        });
+
+        // ── Active link highlight ──
+        var currentPath = window.location.pathname;
+        document.querySelectorAll(".sidebar a").forEach(function (link) {
+            var href = link.getAttribute("href");
+            if (!href) return;
+            
+            // ফিক্স: শুধু মাত্র পারফেক্ট ম্যাচ হলেই হলুদ হবে
+            var isActive = (currentPath === "/" && href === "/") || 
+                           (href !== "/" && (currentPath === href || currentPath.startsWith(href + "/")));
+            
+            if (isActive) {
+                link.style.color      = "#f6c23e";
+                link.style.background = "rgba(255,255,255,0.15)";
+                link.style.fontWeight = "bold";
+                
+                var parentDropdown = link.closest(".dropdown-container");
+                if (parentDropdown) {
+                    // সাব-মেনুতে ক্লিক করলে মেইন মেনু ওপেন থাকবে
+                    parentDropdown.style.maxHeight = parentDropdown.scrollHeight + "px";
+                    var parentWrapper = parentDropdown.previousElementSibling;
+                    if (parentWrapper && parentWrapper.classList.contains("dropdown-wrapper")) {
+                        parentWrapper.classList.add("active-btn");
+                    }
+                } else if (link.classList.contains("dropdown-main-link")) {
+                    // ফিক্স: মেইন লিংকে (যেমন Billing & Sales) ক্লিক করলে মেনু ওপেন থাকবে
+                    var wrapper = link.closest(".dropdown-wrapper");
+                    if (wrapper) {
+                        wrapper.classList.add("active-btn");
+                        var container = wrapper.nextElementSibling;
+                        if (container && container.classList.contains("dropdown-container")) {
+                            container.style.maxHeight = container.scrollHeight + "px";
+                        }
+                    }
+                }
+            }
+        });
+
+        // ── Ensure sidebar open helper ──
+        function ensureSidebarOpen() {
+            if (window.innerWidth <= 768) {
+                openMobileSidebar();
+            } else if (sidebar.classList.contains("hidden")) {
+                toggleSidebar();
+            }
+        }
+
+        // ── Mobile sidebar ──
+        function openMobileSidebar() {
+            sidebar.classList.add("mobile-open");
+            if (overlay) overlay.classList.add("active");
+            document.body.style.overflow = "hidden";
+        }
+        function closeMobileSidebar() {
+            sidebar.classList.remove("mobile-open");
+            if (overlay) overlay.classList.remove("active");
+            document.body.style.overflow = "";
+        }
+
+        if (mobileMenuBtn) {
+            mobileMenuBtn.addEventListener("click", function () {
+                sidebar.classList.contains("mobile-open") ? closeMobileSidebar() : openMobileSidebar();
+            });
+        }
+        if (overlay) {
+            overlay.addEventListener("click", closeMobileSidebar);
+        }
+        document.querySelectorAll(".sidebar a").forEach(function (link) {
+            link.addEventListener("click", function () {
+                if (window.innerWidth <= 768) closeMobileSidebar();
+            });
+        });
+
+        // ── Desktop hamburger toggle ──
+        if (desktopToggle) {
+            desktopToggle.addEventListener("click", function () {
+                toggleSidebar();
+            });
+        }
+
+        // ── Tab State Memory (per-page) ──
+        var pageKey   = "erp_tabs_" + window.location.pathname;
+        var savedTabs = JSON.parse(localStorage.getItem(pageKey)) || {};
+
+        // Restore saved tabs
+        Object.keys(savedTabs).forEach(function (groupId) {
+            var target = savedTabs[groupId];
+            var tabBtn = document.querySelector(
+                'button[data-bs-target="' + target + '"], a[href="' + target + '"]'
+            );
+            if (tabBtn) {
+                try { new bootstrap.Tab(tabBtn).show(); } catch (e) { tabBtn.click(); }
+            }
+        });
+
+        // Save tab on click
+        document.querySelectorAll(
+            'button[data-bs-toggle="tab"], button[data-bs-toggle="pill"],' +
+            'a[data-bs-toggle="tab"], a[data-bs-toggle="pill"]'
+        ).forEach(function (tab) {
+            tab.addEventListener("shown.bs.tab", function (e) {
+                var target   = e.target.getAttribute("data-bs-target") || e.target.getAttribute("href");
+                var navEl    = e.target.closest(".nav");
+                var groupId  = (navEl && navEl.id) ? navEl.id : "default_group";
+                savedTabs[groupId] = target;
+                localStorage.setItem(pageKey, JSON.stringify(savedTabs));
+            });
+        });
+
+    });
+    </script>
+    
+
+<script>
+(function() {
+    if (typeof io === 'undefined') return;
+
+    const socket = io({ transports: ['websocket', 'polling'] });
+    
+    // 🚀 স্মার্ট পাথ চেকিং
+    let currentPage = window.location.pathname;
+    if (currentPage.startsWith('/invoice') || currentPage.startsWith('/edit_invoice')) {
+        currentPage = '/invoice'; 
+    }
+
+    const currentUser = "{{ session.get('username', 'User') }}";
+    const currentRole = "{{ session.get('role', 'staff') }}";
+
+    socket.on('connect', function() {
+        socket.emit('user_enter_page', { page: currentPage, username: currentUser, role: currentRole });
+    });
+
+    socket.on('all_active_users', function(data) {
+        const bar = document.getElementById('liveUserList');
+        const workerEl = document.getElementById('currentPageWorker');
+        if (!bar) return;
+
+        const others = data.filter(u => u.username !== currentUser);
+        if (others.length === 0) {
+            bar.innerHTML = '✅ শুধু আপনি active আছেন';
+            if(workerEl) workerEl.innerHTML = ''; 
+            return;
+        }
+
+        bar.innerHTML = others.map(u => {
+            let pageLabel = u.page.split('/').pop() || 'Dashboard';
+            if (u.page.startsWith('/invoice') || u.page.startsWith('/edit_invoice')) pageLabel = 'Invoice Section';
+            const textColor = u.role === 'superadmin' ? '#d97706' : '#059669';
+            const bgColor   = u.role === 'superadmin' ? '#fef3c7' : '#d1fae5';
+            return `<span style="background:${bgColor}; border:1px solid ${textColor}; padding:2px 8px; border-radius:10px; color:${textColor}; margin-right:5px; font-weight:600;">
+                <i class="fas fa-circle" style="font-size:8px;"></i> ${u.username} (${pageLabel})
+            </span>`;
+        }).join('');
+
+        if (workerEl) {
+            const samePageWorkers = others.filter(u => {
+                let userPage = u.page;
+                if (userPage.startsWith('/invoice') || userPage.startsWith('/edit_invoice')) userPage = '/invoice';
+                return userPage === currentPage;
+            });
+
+            if (samePageWorkers.length > 0) {
+                const names = samePageWorkers.map(u => u.username).join(', ');
+                workerEl.innerHTML = `⚠️ <strong>${names}</strong> এই পেজে কাজ করছে!`;
+                workerEl.style.color = '#ff9800';
+            } else {
+                workerEl.innerHTML = ''; 
+            }
+        }
+    });
+
+    window.addEventListener('beforeunload', function() {
+        socket.emit('user_leave_page', { username: currentUser });
+    });
+})();
+</script>
+</body>
+</html>

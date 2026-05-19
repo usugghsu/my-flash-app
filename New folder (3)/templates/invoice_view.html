@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+
+{% block title %}View Invoice - {{ sale.invoice_no }}{% endblock %}
+
+{% block content %}
+<div class="container mt-4 mb-5">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2 class="fw-bold text-dark"><i class="fas fa-eye text-primary me-2"></i>Invoice Details - {{ sale.invoice_no }}</h2>
+        <div>
+            <a href="/print_invoice/{{ sale.invoice_no }}" target="_blank" class="btn btn-dark fw-bold shadow-sm"><i class="fas fa-print me-1"></i> Print</a>
+            <a href="/invoice/edit/{{ sale.invoice_no }}" class="btn btn-warning fw-bold shadow-sm"><i class="fas fa-edit me-1"></i> Edit</a>
+            <a href="/main_editor" class="btn btn-secondary fw-bold shadow-sm"><i class="fas fa-arrow-left me-1"></i> Back</a>
+        </div>
+    </div>
+
+    <!-- 🔴 লক থাকলে ওয়ার্নিং দেখাবে -->
+    {% if is_locked %}
+    <div class="alert alert-danger fw-bold border-0 shadow-sm rounded-3">
+        <i class="fas fa-lock me-2"></i> এই ইনভয়েসটি Locked অবস্থায় আছে। কারণ: {{ lock_info.get('reason', 'System Lock') }}
+    </div>
+    {% endif %}
+
+    <div class="row mb-4">
+        <!-- কাস্টমার ইনফরমেশন -->
+        <div class="col-md-6 mb-3">
+            <div class="card shadow-sm border-0 h-100 rounded-4">
+                <div class="card-header bg-primary text-white rounded-top-4 py-3">
+                    <h6 class="mb-0 fw-bold"><i class="fas fa-user me-2"></i>Customer Info</h6>
+                </div>
+                <div class="card-body">
+                    <table class="table table-borderless table-sm mb-0">
+                        <tr><th width="120" class="text-muted">Name:</th><td class="fw-bold">{{ sale.customer_name }}</td></tr>
+                        <tr><th class="text-muted">Mobile:</th><td class="fw-bold">{{ sale.mobile }}</td></tr>
+                        <tr><th class="text-muted">Address:</th><td>{{ sale.address }}, {{ sale.district }}</td></tr>
+                        <tr><th class="text-muted">Order Source:</th><td><span class="badge bg-secondary">{{ sale.order_source }}</span></td></tr>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- বিলিং ইনফরমেশন -->
+        <div class="col-md-6 mb-3">
+            <div class="card shadow-sm border-0 h-100 rounded-4">
+                <div class="card-header bg-success text-white rounded-top-4 py-3">
+                    <h6 class="mb-0 fw-bold"><i class="fas fa-money-bill-wave me-2"></i>Billing & Delivery</h6>
+                </div>
+                <div class="card-body">
+                    <table class="table table-borderless table-sm mb-0">
+                        <tr><th width="120" class="text-muted">Status:</th><td>
+                            {% if sale.status == 'Processing' %}<span class="badge bg-warning text-dark">{{ sale.status }}</span>
+                            {% elif sale.status == 'Paid' %}<span class="badge bg-success">{{ sale.status }}</span>
+                            {% elif sale.status == 'Cancelled' %}<span class="badge bg-danger">{{ sale.status }}</span>
+                            {% elif sale.status == 'Exchanged' or sale.status == 'Returned' %}<span class="badge bg-info text-dark">{{ sale.status }}</span>
+                            {% else %}<span class="badge bg-secondary">{{ sale.status }}</span>{% endif %}
+                        </td></tr>
+                        <tr><th class="text-muted">Delivery By:</th><td class="fw-bold">{{ sale.courier_source }} (৳{{ sale.courier_charge }})</td></tr>
+                        <tr><th class="text-muted">Subtotal:</th><td>৳{{ "%.2f"|format(sale.subtotal) }}</td></tr>
+                        <tr><th class="text-muted">Discount:</th><td class="text-danger fw-bold">- ৳{{ "%.2f"|format(sale.discount) }}</td></tr>
+                        <tr><th class="text-muted">Net Payable:</th><td class="fw-bold text-primary fs-5">৳{{ "%.2f"|format(sale.net_payable) }}</td></tr>
+                        <tr><th class="text-muted">Paid Amount:</th><td class="text-success fw-bold">৳{{ "%.2f"|format(sale.paid_amount) }}</td></tr>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 🔴 কী কী মাল কিনেছে তার লিস্ট -->
+    <div class="card shadow-sm border-0 mb-4 rounded-4 overflow-hidden">
+        <div class="card-header bg-dark text-white py-3">
+            <h6 class="mb-0 fw-bold"><i class="fas fa-box-open me-2"></i>Items Purchased</h6>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-striped table-hover mb-0 text-center align-middle">
+                <thead class="table-light">
+                    <tr>
+                        <th>Item Code</th>
+                        <th class="text-start">Item Name</th>
+                        <th>Type</th>
+                        <th>Qty</th>
+                        <th>Unit Price</th>
+                        <th>Total Price</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in items %}
+                    <tr>
+                        <td class="fw-bold text-primary">{{ item.item_code }}</td>
+                        <td class="text-start fw-bold">{{ item.item_name }}</td>
+                        <td>
+                            {% if item.item_type == 'combo' %}
+                                <span class="badge bg-warning text-dark">Combo</span>
+                            {% else %}
+                                <span class="badge bg-light text-dark border">Product</span>
+                            {% endif %}
+                        </td>
+                        <td><span class="badge bg-dark fs-6">{{ item.qty }}</span></td>
+                        <td>৳{{ "%.2f"|format(item.price) }}</td>
+                        <td class="fw-bold text-success">৳{{ "%.2f"|format(item.total) }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- 🔴 ইনভয়েস হিস্ট্রি (কেউ এডিট করলে এখানে ধরা পড়বে) -->
+    {% if edits %}
+    <div class="card shadow-sm border-0 mb-4 rounded-4 border-start border-warning border-4">
+        <div class="card-header bg-white text-warning py-3">
+            <h6 class="mb-0 fw-bold"><i class="fas fa-history me-2"></i>Audit Trail (Edit History)</h6>
+        </div>
+        <div class="table-responsive">
+            <table class="table table-sm table-hover mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Time</th>
+                        <th>Edited By</th>
+                        <th>Field Changed</th>
+                        <th>Old Value</th>
+                        <th>New Value</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for edit in edits %}
+                    <tr>
+                        <td><small class="text-muted fw-bold">{{ edit.edited_at }}</small></td>
+                        <td><span class="badge bg-secondary">{{ edit.edited_by }}</span></td>
+                        <td class="fw-bold text-dark">{{ edit.field_name|replace('_', ' ')|title }}</td>
+                        <td><del class="text-danger fw-bold">{{ edit.old_value }}</del></td>
+                        <td class="text-success fw-bold">{{ edit.new_value }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% endif %}
+
+</div>
+{% endblock %}
